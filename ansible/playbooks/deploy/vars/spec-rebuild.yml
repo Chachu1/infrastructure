@@ -20,6 +20,9 @@ app_archive_paths: ["workers/spec-rebuild", "shared/python", "sql"]
 app_repo_url: "https://github.com/Chachu1/Price_Tracker.git"
 app_branch: main
 app_keep_releases: 2
+# shared/python requires Python >=3.12; Debian 12 ships 3.11. uv provisions the
+# managed 3.12 interpreter for this release venv.
+app_python_version: "3.12"
 app_service_exec: "/opt/spec-rebuild/current/venv/bin/python -u workers/spec-rebuild/worker.py"
 app_env_vars:
   APP_ENV: production
