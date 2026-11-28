@@ -48,7 +48,7 @@ jobs:
           SERVICE="${{ github.event.client_payload.service }}"
           SHA="${{ github.event.client_payload.sha }}"
           case "$SERVICE" in
-            categorizer|review-api|enrichment-worker|pdp-enricher|local-scraper|carrefour-scraper|screenshot-service|pvl-verifier|job-tracker-api|dashboard-api|devapi|transform-worker|backfill-ui|frontend|devfront|pg-backup|tailoring-erp|llm-drain|group-materializer)
+            categorizer|review-api|enrichment-worker|pdp-enricher|local-scraper|carrefour-scraper|screenshot-service|pvl-verifier|job-tracker-api|dashboard-api|devapi|transform-worker|backfill-ui|frontend|devfront|pg-backup|tailoring-erp|llm-drain|group-materializer|spec-rebuild)
               ;;
             *)
               echo "::error::service '$SERVICE' not in allowlist"

@@ -34,4 +34,5 @@
 - import_playbook: hosts/tailoring-erp.yml
 - import_playbook: hosts/llm-drain.yml
 - import_playbook: hosts/group-materializer.yml
+- import_playbook: hosts/spec-rebuild.yml
 - import_playbook: hosts/log-shipping.yml

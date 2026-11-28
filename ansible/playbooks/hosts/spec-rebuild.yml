@@ -1,0 +1,44 @@
+---
+# spec-rebuild - deterministic per-category spec rebuild worker (native systemd
+# + venv), LXC. Claims spec_recipe_rebuild_requests and re-normalizes existing
+# raw specs; no HTTP listener and no LLM/browser. Health is systemd-active.
+#
+# Run standalone: ansible-playbook playbooks/hosts/spec-rebuild.yml
+
+- name: Bootstrap spec-rebuild
+  hosts: spec-rebuild
+  gather_facts: false
+  tasks:
+    - name: Wait for SSH
+      wait_for_connection:
+        timeout: 60
+
+    - name: Install Python
+      raw: which python3 || (apt-get update -qq || true; apt-get install -y -qq python3)
+      changed_when: false
+
+    - name: Gather facts
+      setup:
+
+- name: Configure spec-rebuild
+  hosts: spec-rebuild
+  vars:
+    dns_configured: true
+    app_name: spec-rebuild
+    app_user: spec-rebuild
+    app_group: spec-rebuild
+    app_port: 8000
+    app_health_path: /health
+    app_health_port: 8000
+    app_health_check: "systemd"
+    app_working_dir: "/opt/spec-rebuild/current"
+    app_service_exec: "/opt/spec-rebuild/current/venv/bin/python -u workers/spec-rebuild/worker.py"
+  pre_tasks:
+    - name: Check distribution is supported
+      assert:
+        that:
+          - ansible_distribution in ['Debian', 'Ubuntu']
+        fail_msg: "app_systemd requires Debian or Ubuntu, got {{ ansible_distribution }} {{ ansible_distribution_version }}"
+  roles:
+    - common
+    - app_systemd

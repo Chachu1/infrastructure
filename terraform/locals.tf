@@ -291,6 +291,18 @@ locals {
       internal_dns = "group-materializer"
     }
 
+    # Deterministic normalize-only spec rebuild worker. DB-only; no public
+    # domain or HTTP listener. Claims spec_recipe_rebuild_requests and walks
+    # the item snapshot in keyset batches. Small footprint.
+    spec-rebuild = {
+      vm_id        = 279
+      cores        = 2
+      memory       = 2048
+      disk         = 10
+      ip           = "10.0.0.83/24"
+      internal_dns = "spec-rebuild"
+    }
+
     # Example VM (uncomment to add a VM service):
     # my-vm = {
     #   type   = "vm"
