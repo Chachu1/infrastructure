@@ -65,6 +65,7 @@ dns_records:
   pvl-verifier: 10.0.0.76
   review-api: 10.0.0.62
   screenshot-service: 10.0.0.67
+  spec-rebuild: 10.0.0.83
   tailor: 10.0.0.75
   tailoring-erp: 10.0.0.75
   transform-worker: 10.0.0.65
