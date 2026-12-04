@@ -42,6 +42,8 @@
       PG_DSN: "{{ lookup('env', 'PG_DSN') }}"
       PT_INTERNAL_SECRET: "{{ lookup('env', 'PT_INTERNAL_SECRET', default='') }}"
       SITE_ACCESS_TOKEN: "{{ lookup('env', 'SITE_ACCESS_TOKEN', default='') }}"
+      CATALOGUE_DISPATCH_TOKEN: "{{ lookup('env', 'CATALOGUE_DISPATCH_TOKEN', default='') }}"
+      CATALOGUE_DISPATCH_REPO: "Chachu1/infrastructure"
       AWS_ACCESS_KEY_ID: "{{ lookup('env', 'SCREENSHOT_SERVICE_AWS_ACCESS_KEY_ID', default='') }}"
       AWS_SECRET_ACCESS_KEY: "{{ lookup('env', 'SCREENSHOT_SERVICE_AWS_SECRET_ACCESS_KEY', default='') }}"
       REVIEW_API_BEARER_TOKEN: "{{ lookup('env', 'REVIEW_API_BEARER_TOKEN', default='') }}"

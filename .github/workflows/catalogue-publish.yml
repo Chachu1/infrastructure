@@ -3,17 +3,42 @@ name: Catalogue Publish
 # Publishes due category-registry versions from PostgreSQL into the committed
 # catalogue/artifacts, then lets the normal Price Tracker deploy run on push.
 #
-# Runs on the self-hosted Proxmox runner so it can reach the database. The
-# Price Tracker checkout uses a write deploy key; the default token cannot
-# write to another repository.
+# Runs on the dedicated `catalogue-publisher` runner so it can reach the
+# database without competing with the `proxmox` deploy runner. After the push,
+# it waits for the infra Deploy App runs to finish before applying the deploy
+# hook (`--mark-deployed`), so reclassify requests are never created before the
+# new prompt/code is live.
+#
+# Recovery:
+#   * `mode=mark-deployed` re-runs the deploy hook after a manual deploy check.
+#   * `version=<catalogue version>` re-exports a version stuck in
+#     scheduled/exporting before the push.
 
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    # Five-minute fallback. The dashboard can also dispatch this workflow
+    # immediately after "Publish now".
+    - cron: "*/5 * * * *"
+  repository_dispatch:
+    types: [catalogue-publish]
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "publish (export due version) or mark-deployed (recovery)"
+        required: false
+        default: publish
+        type: choice
+        options:
+          - publish
+          - mark-deployed
+      version:
+        description: "Optional catalogue version to export (recovery)"
+        required: false
+        type: string
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: catalogue-publish
@@ -21,7 +46,8 @@ concurrency:
 
 jobs:
   publish:
-    runs-on: [self-hosted, proxmox]
+    runs-on: [self-hosted, catalogue-publisher]
+    timeout-minutes: 30
     steps:
       - name: Checkout Price Tracker
         uses: actions/checkout@v5
@@ -37,11 +63,15 @@ jobs:
           python3 -c "import psycopg2; print('psycopg2', psycopg2.__version__)" || echo "psycopg2 missing"
           command -v uv || true
           command -v pip3 || true
-          command -v sudo || true
+          command -v curl
+          command -v jq
 
       - name: Export due catalogue version
+        id: export
+        if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.mode != 'mark-deployed' }}
         env:
           PG_DSN: ${{ secrets.PG_DSN }}
+          VERSION: ${{ github.event.inputs.version }}
         run: |
           set -euo pipefail
           if command -v uv >/dev/null 2>&1; then
@@ -55,19 +85,30 @@ jobs:
             RUN=(python3)
           fi
           export PYTHONPATH="$PWD/shared/python/src"
-          "${RUN[@]}" operations/export_category_registry.py \
-            --due-only --write --mark-exporting
+          if [ -n "${VERSION:-}" ]; then
+            "${RUN[@]}" operations/export_category_registry.py \
+              --version "$VERSION" --write --mark-exporting
+          else
+            "${RUN[@]}" operations/export_category_registry.py \
+              --due-only --write --mark-exporting
+          fi
+
+          FILES="shared/taxonomy/categories.json shared/python/src/price_tracker/taxonomy/generated.py frontend/src/lib/generated/categories.ts frontend/src/lib/generated/catalogue.json"
+          if git diff --quiet -- $FILES; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Commit and push
+        id: push
+        if: ${{ steps.export.outputs.changed == 'true' }}
         run: |
           set -euo pipefail
+          echo "since=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
           git config user.name "catalogue-publisher"
           git config user.email "catalogue-publisher@users.noreply.github.com"
           FILES="shared/taxonomy/categories.json shared/python/src/price_tracker/taxonomy/generated.py frontend/src/lib/generated/categories.ts frontend/src/lib/generated/catalogue.json"
-          if git diff --quiet -- $FILES; then
-            echo "No catalogue changes to publish"
-            exit 0
-          fi
           git add $FILES
           git commit -m "chore(catalogue): publish scheduled registry"
           for attempt in 1 2 3; do
@@ -78,7 +119,57 @@ jobs:
           done
           exit 1
 
+      - name: Wait for the Price Tracker deploy
+        if: ${{ steps.export.outputs.changed == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SINCE: ${{ steps.push.outputs.since }}
+        run: |
+          set -euo pipefail
+          API="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/deploy-app.yml/runs?event=repository_dispatch&per_page=100"
+          stable=0
+          last_count=-1
+          for _ in $(seq 1 120); do
+            response=$(curl -fsS \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "$API")
+            runs=$(jq -c --arg since "$SINCE" \
+              '[.workflow_runs[] | select(.created_at >= $since)]' <<<"$response")
+            count=$(jq 'length' <<<"$runs")
+            active=$(jq '[.[] | select(.status != "completed")] | length' <<<"$runs")
+            failed=$(jq '[.[] | select(.status == "completed" and .conclusion != "success")] | length' <<<"$runs")
+
+            if [ "$failed" -gt 0 ]; then
+              echo "::error::One or more catalogue deploy runs failed"
+              jq -r '.[] | "\(.id) \(.status) \(.conclusion // "-") \(.html_url)"' <<<"$runs"
+              exit 1
+            fi
+
+            if [ "$count" -gt 0 ] && [ "$active" -eq 0 ]; then
+              if [ "$count" -eq "$last_count" ]; then
+                stable=$((stable + 1))
+              else
+                stable=0
+              fi
+              if [ "$stable" -ge 6 ]; then
+                echo "All $count deploy run(s) completed successfully"
+                exit 0
+              fi
+            else
+              stable=0
+            fi
+
+            echo "waiting: runs=$count active=$active stable=$stable"
+            last_count=$count
+            sleep 10
+          done
+
+          echo "::error::Timed out waiting for catalogue deploy runs"
+          exit 1
+
       - name: Mark deployed
+        if: ${{ steps.export.outputs.changed == 'true' || (github.event_name == 'workflow_dispatch' && github.event.inputs.mode == 'mark-deployed') }}
         env:
           PG_DSN: ${{ secrets.PG_DSN }}
         run: |
@@ -89,4 +180,5 @@ jobs:
             RUN=(python3)
           fi
           export PYTHONPATH="$PWD/shared/python/src"
-          "${RUN[@]}" operations/export_category_registry.py --mark-deployed
+          "${RUN[@]}" operations/export_category_registry.py \
+            --mark-deployed --actor catalogue-publisher
