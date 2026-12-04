@@ -16,9 +16,15 @@ name: Catalogue Publish
 
 on:
   schedule:
-    # Five-minute fallback. The dashboard can also dispatch this workflow
-    # immediately after "Publish now".
+    # Five-minute fallback. GitHub may delay scheduled workflows; the
+    # catalogue-publisher timer also pushes a trigger branch for a reliable
+    # one-minute fallback.
     - cron: "*/5 * * * *"
+  push:
+    # The LXC catalogue-publisher timer pushes an empty commit to this branch
+    # when a catalogue version is due. The push starts this workflow reliably
+    # without needing a GitHub API token on the host.
+    branches: [catalogue-publish-request]
   repository_dispatch:
     types: [catalogue-publish]
   workflow_dispatch:
