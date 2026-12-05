@@ -24,6 +24,8 @@ app_env_vars:
   JT_POLL_INTERVAL: "10"
   JOB_TRACKER_URL: "http://job-tracker-api:8001"
   TRANSFORM_SKIP_TOMBSTONED: "on"
+  # Mark Tier A multi-product bundles at ingestion so they never enter PDP.
+  BUNDLE_DETECTOR_MODE: "on"
 app_secrets:
   PG_DSN: "{{ lookup('env', 'PG_DSN') }}"
   JOB_TRACKER_API_TOKEN: "{{ lookup('env', 'JOB_TRACKER_API_TOKEN', default='') }}"

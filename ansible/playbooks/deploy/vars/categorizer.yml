@@ -27,6 +27,8 @@ app_env_vars:
   MODE: "continuous"
   BATCH_SIZE: "100"
   POLL_INTERVAL_SECONDS: "30"
+  # Tier A title-only bundle pre-check. Tier B/C stay shadow/adjudicator-only.
+  BUNDLE_DETECTOR_MODE: "on"
 # Secrets are injected from GitHub Actions env at deploy time. Add/rename keys
 # here to match the app's needs; empty values are written verbatim.
 app_secrets:

@@ -39,6 +39,7 @@
       JT_POLL_INTERVAL: "10"
       JOB_TRACKER_URL: "http://job-tracker-api:8001"
       TRANSFORM_SKIP_TOMBSTONED: "on"
+      BUNDLE_DETECTOR_MODE: "on"
   pre_tasks:
     - name: Check distribution is supported
       assert:

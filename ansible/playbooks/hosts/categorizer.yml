@@ -34,6 +34,7 @@
       APP_ENV: production
       APP_PORT: "8000"
       MODE: "continuous"
+      BUNDLE_DETECTOR_MODE: "on"
   pre_tasks:
     - name: Check distribution is supported
       assert:
