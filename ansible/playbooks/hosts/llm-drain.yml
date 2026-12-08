@@ -40,6 +40,15 @@
       APP_ENV: production
       LLM_DRAIN_ENABLED: "true"
       LLM_DRAIN_DB_POOL: "16"
+      # LLM Judge backend (Phase 1). Defaults: chat + no shadow.
+      LLM_JUDGE_BACKEND: "chat"
+      LLM_JUDGE_MODEL: "~deepseek/deepseek-v4-flash-latest"
+      OPENROUTER_DECIDER_MODEL: "perplexity/pplx-decider-v1.2"
+      LLM_JUDGE_ACCEPT_THRESHOLD: "0.5"
+      # Enable shadow after the default deploy is verified:
+      LLM_JUDGE_SHADOW_MODEL: "perplexity/pplx-decider-v1.2"
+      LLM_JUDGE_SHADOW_BACKEND: "decisions"
+      LLM_JUDGE_SHADOW_THRESHOLD: "0.5"
   pre_tasks:
     - name: Check distribution is supported
       assert:
