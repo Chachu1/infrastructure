@@ -50,7 +50,18 @@ resource "proxmox_virtual_environment_vm" "app" {
     interface    = "scsi0"
     iothread     = true
     discard      = "on"
-    size         = max(each.value.disk, 50)
+    # lvmthin only supports raw; without this the provider defaults to
+    # qcow2 on update and PVE rejects it ("unsupported format 'qcow2'").
+    file_format = "raw"
+    size        = max(each.value.disk, 50)
+  }
+
+  boot_order = ["scsi0"]
+
+  serial_device {}
+
+  vga {
+    type = "serial0"
   }
 
   scsi_hardware = "virtio-scsi-single"
