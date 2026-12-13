@@ -4,6 +4,12 @@ internal_domain: "internal.mhlab.me"
 private_subnet: "10.0.0.0/24"
 gateway_ip: "10.0.0.10"
 
+# Multi-site management pilot: Headscale/PDM/PBS VMs on germany1 and the
+# tailnet overlay range. See docs/multi-site-pdm-headscale-pilot.md.
+headscale_ip: "10.0.0.84"
+headscale_stun_port: 3478
+tailnet_subnet: "100.64.0.0/10"
+
 # DNS resolver for all VMs
 dns_servers:
   - "{{ gateway_ip }}"

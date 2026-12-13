@@ -1,0 +1,11 @@
+---
+tailscale_login_server: "https://headscale.mhlab.me"
+tailscale_hostname: "{{ inventory_hostname }}"
+# Tags are assigned by the Headscale preauth key. Do NOT pass --advertise-tags
+# with a preauth key on Headscale >= 0.28: registration is hard-rejected.
+tailscale_tags: []
+tailscale_authkey: ""
+tailscale_accept_dns: false
+tailscale_accept_routes: false
+tailscale_advertise_routes: []
+tailscale_debian_codename: "trixie"

@@ -1,0 +1,80 @@
+---
+- name: Install the Tailscale apt keyring
+  get_url:
+    url: "https://pkgs.tailscale.com/stable/debian/{{ tailscale_debian_codename }}.noarmor.gpg"
+    dest: /usr/share/keyrings/tailscale-archive-keyring.gpg
+    mode: "0644"
+
+- name: Configure the Tailscale apt repository
+  copy:
+    dest: /etc/apt/sources.list.d/tailscale.list
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://pkgs.tailscale.com/stable/debian {{ tailscale_debian_codename }} main
+
+- name: Install Tailscale
+  apt:
+    name: tailscale
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Persist IPv4 forwarding for subnet routing
+  copy:
+    dest: /etc/sysctl.d/99-tailscale-forward.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      net.ipv4.ip_forward=1
+  notify: Reload sysctl
+  when: tailscale_advertise_routes | length > 0
+
+- name: Enable IPv4 forwarding now for subnet routing
+  sysctl:
+    name: net.ipv4.ip_forward
+    value: "1"
+    sysctl_set: true
+    state: present
+    reload: true
+  when: tailscale_advertise_routes | length > 0
+
+- name: Enable and start tailscaled
+  systemd:
+    name: tailscaled
+    enabled: true
+    state: started
+
+- name: Read the current Tailscale status
+  command: tailscale status --json
+  register: tailscale_status
+  changed_when: false
+  failed_when: false
+
+- name: Record whether the node is already joined
+  set_fact:
+    tailscale_backend_state: "{{ (tailscale_status.stdout | from_json).BackendState | default('', true) }}"
+  when: tailscale_status.rc == 0 and tailscale_status.stdout is truthy
+
+- name: Join the tailnet if not already running
+  command: >-
+    tailscale up
+    --login-server={{ tailscale_login_server }}
+    --hostname={{ tailscale_hostname }}
+    --accept-dns={{ tailscale_accept_dns | bool | ternary('true', 'false') }}
+    --accept-routes={{ tailscale_accept_routes | bool | ternary('true', 'false') }}
+    {% if tailscale_advertise_routes | length > 0 %}--advertise-routes={{ tailscale_advertise_routes | join(',') }}{% endif %}
+    {% if tailscale_authkey | length > 0 %}--authkey={{ tailscale_authkey }}{% endif %}
+    --timeout=90s
+  register: tailscale_up
+  changed_when: true
+  no_log: true
+  when: (tailscale_backend_state | default('', true)) != 'Running'
+
+- name: Assert the node is joined
+  command: tailscale status --json
+  register: tailscale_status_after
+  changed_when: false
+  failed_when: "'\"BackendState\": \"Running\"' not in tailscale_status_after.stdout and '\"BackendState\":\"Running\"' not in tailscale_status_after.stdout"

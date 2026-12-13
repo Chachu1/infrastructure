@@ -19,6 +19,10 @@ caddy_hosts:
   domain: graylog.mhlab.me
   port: 9000
   scheme: http
+- backend: 10.0.0.84
+  domain: headscale.mhlab.me
+  port: 8080
+  scheme: http
 - backend: 10.0.0.63
   domain: jobs.mhlab.me
   port: 8001
@@ -54,6 +58,7 @@ dns_records:
   frontend: 10.0.0.70
   gateway: 10.0.0.10
   graylog: 10.0.0.72
+  headscale: 10.0.0.84
   group-materializer: 10.0.0.82
   job-tracker-api: 10.0.0.63
   llm-drain: 10.0.0.79

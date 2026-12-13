@@ -112,6 +112,14 @@
         iptables -t nat -A PREROUTING -i eno1 -p udp --dport 51820 -j DNAT --to-destination {{ gateway_ip }}:51820
       iptables -t nat -C POSTROUTING -s {{ private_subnet }} -o eno1 -j MASQUERADE 2>/dev/null || \
         iptables -t nat -A POSTROUTING -s {{ private_subnet }} -o eno1 -j MASQUERADE
+      # Headscale embedded DERP/STUN: public UDP 3478 is DNATed to the
+      # headscale VM. The HTTPS control/DERP endpoint rides public 443 -> Caddy.
+      iptables -t nat -C PREROUTING -i eno1 -p udp --dport {{ headscale_stun_port }} -j DNAT --to-destination {{ headscale_ip }}:{{ headscale_stun_port }} 2>/dev/null || \
+        iptables -t nat -A PREROUTING -i eno1 -p udp --dport {{ headscale_stun_port }} -j DNAT --to-destination {{ headscale_ip }}:{{ headscale_stun_port }}
+      # SSH on tcp/22 is gated at the Hetzner firewall (owner-managed).
+      # No host INPUT SSH allowlist/DROP here by design, so emergency access
+      # is restored by changing the Hetzner rule (temporary allow for the
+      # current home public IP) or via the Hetzner KVM console.
     }
     rules
     iptables-save > /etc/iptables/rules.v4

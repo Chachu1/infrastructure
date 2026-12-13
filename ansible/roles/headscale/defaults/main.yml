@@ -1,0 +1,13 @@
+---
+headscale_version: "0.29.8"
+headscale_arch: "amd64"
+headscale_server_url: "https://headscale.mhlab.me"
+headscale_listen_addr: "10.0.0.84:8080"
+headscale_trusted_proxies:
+  - "10.0.0.10/32"
+headscale_derp_ipv4: "168.119.81.167"
+headscale_policy_path: "/etc/headscale/policy.hujson"
+headscale_dns_base_domain: "tail.mhlab.me"
+headscale_split_dns_domain: "internal.mhlab.me"
+headscale_split_dns_server: "10.0.0.10"
+headscale_user: "mhlab"

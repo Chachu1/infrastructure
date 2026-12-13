@@ -1,0 +1,80 @@
+---
+- name: Install Headscale prerequisites
+  apt:
+    name:
+      - ca-certificates
+      - curl
+      - python3
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Download the pinned Headscale package
+  get_url:
+    url: "https://github.com/juanfont/headscale/releases/download/v{{ headscale_version }}/headscale_{{ headscale_version }}_linux_{{ headscale_arch }}.deb"
+    dest: "/tmp/headscale_{{ headscale_version }}_linux_{{ headscale_arch }}.deb"
+    mode: "0644"
+
+- name: Install Headscale
+  apt:
+    deb: "/tmp/headscale_{{ headscale_version }}_linux_{{ headscale_arch }}.deb"
+    state: present
+
+- name: Deploy the pilot policy
+  template:
+    src: policy.hujson.j2
+    dest: "{{ headscale_policy_path }}"
+    owner: headscale
+    group: headscale
+    mode: "0644"
+
+- name: Deploy the Headscale config patcher
+  template:
+    src: headscale-pilot-patch.py.j2
+    dest: /usr/local/sbin/headscale-pilot-patch.py
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Patch the packaged Headscale configuration
+  command: python3 /usr/local/sbin/headscale-pilot-patch.py
+  register: headscale_patch
+  changed_when: headscale_patch.stdout != 'changed=0'
+
+- name: Validate the Headscale configuration
+  command: headscale configtest
+  changed_when: false
+
+- name: Ensure Headscale data files are owned by the service user
+  file:
+    path: /var/lib/headscale
+    state: directory
+    owner: headscale
+    group: headscale
+    recurse: true
+    mode: "0750"
+
+- name: Enable and start Headscale
+  systemd:
+    name: headscale
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Wait for the Headscale health endpoint
+  uri:
+    url: "http://{{ headscale_listen_addr }}/health"
+    status_code: 200
+  register: headscale_health
+  retries: 12
+  delay: 5
+  until: headscale_health.status == 200
+
+- name: Ensure the pilot user exists
+  shell: headscale users list 2>/dev/null | grep -q '{{ headscale_user }}' || headscale users create {{ headscale_user }}
+  changed_when: false
+  failed_when: false
+
+- name: Validate the loaded policy
+  command: headscale policy check -f {{ headscale_policy_path }}
+  changed_when: false

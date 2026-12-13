@@ -1,0 +1,72 @@
+---
+- name: Install Docker
+  apt:
+    name: docker.io
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Enable and start Docker
+  systemd:
+    name: docker
+    enabled: true
+    state: started
+
+- name: Ensure Headplane directories exist
+  file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - /etc/headplane
+    - "{{ headplane_data_path }}"
+
+- name: Download the upstream example configuration
+  get_url:
+    url: "{{ headplane_config_example_url }}"
+    dest: /tmp/config.example.yaml
+    mode: "0644"
+
+- name: Deploy the Headplane config patcher
+  template:
+    src: headplane-patch.py.j2
+    dest: /usr/local/sbin/headplane-config-patch.py
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Generate the Headplane configuration
+  command: python3 /usr/local/sbin/headplane-config-patch.py
+  register: headplane_config_patch
+  changed_when: false
+  notify: Restart headplane container
+
+- name: Pull the pinned Headplane image
+  command: docker pull {{ headplane_image }}
+  register: headplane_pull
+  changed_when: "'Status: Downloaded' in headplane_pull.stdout or 'Downloaded newer' in headplane_pull.stdout"
+
+- name: Create the Headplane container if missing
+  shell: >-
+    docker inspect {{ headplane_container_name }} >/dev/null 2>&1 ||
+    docker run -d --name {{ headplane_container_name }} --restart unless-stopped
+    --add-host headscale.mhlab.me:{{ headscale_via_ip }}
+    -p {{ headplane_port }}:3000
+    -v {{ headplane_config_path }}:/etc/headplane/config.yaml
+    -v {{ headplane_data_path }}:/var/lib/headplane
+    {{ headplane_image }}
+  changed_when: false
+
+- name: Ensure the Headplane container is running
+  command: docker start {{ headplane_container_name }}
+  changed_when: false
+  failed_when: false
+
+- name: Wait for the Headplane UI
+  uri:
+    url: "http://127.0.0.1:{{ headplane_port }}/admin"
+    status_code: [200, 302]
+  register: headplane_health
+  retries: 12
+  delay: 5
+  until: headplane_health.status in [200, 302]

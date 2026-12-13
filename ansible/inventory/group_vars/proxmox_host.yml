@@ -1,0 +1,6 @@
+---
+# germany1 PVE host tailnet identity (management-only pilot).
+tailscale_hostname: "germany1"
+tailscale_tags:
+  - "tag:pve"
+tailscale_advertise_routes: []

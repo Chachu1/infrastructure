@@ -1,0 +1,82 @@
+---
+- name: Install Proxmox archive keyring
+  get_url:
+    url: "{{ pdm_keyring_url }}"
+    dest: "{{ pdm_keyring_path }}"
+    mode: "0644"
+
+- name: Configure the PDM repository
+  copy:
+    dest: /etc/apt/sources.list.d/proxmox.sources
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      Types: deb
+      URIs: {{ pdm_repo_uri }}
+      Suites: {{ pdm_debian_suite }}
+      Components: {{ pdm_repo_components }}
+      Signed-By: {{ pdm_keyring_path }}
+
+- name: Preselect the grub-pc install device
+  debconf:
+    name: grub-pc
+    question: grub-pc/install_devices
+    value: "/dev/sda"
+    vtype: "multiselect"
+
+- name: Install Proxmox Datacenter Manager
+  apt:
+    name: proxmox-datacenter-manager-container-meta
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Finish any pending dpkg configuration
+  command: dpkg --configure -a
+  changed_when: false
+  failed_when: false
+
+- name: Enable and start the PDM services
+  systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - proxmox-datacenter-api
+    - proxmox-datacenter-privileged-api
+
+- name: Wait for the PDM web UI
+  uri:
+    url: "https://127.0.0.1:8443/"
+    validate_certs: false
+    status_code: 200
+  register: pdm_ui_health
+  retries: 12
+  delay: 5
+  until: pdm_ui_health.status == 200
+
+- name: Hash the configured PDM admin password
+  command: openssl passwd -6 "{{ pdm_admin_password }}"
+  register: pdm_admin_password_hash
+  changed_when: false
+  no_log: true
+  when: pdm_admin_password | length > 0
+
+- name: Set the host root password used for PDM PAM login
+  user:
+    name: root
+    password: "{{ pdm_admin_password_hash.stdout }}"
+    update_password: always
+  no_log: true
+  when: pdm_admin_password | length > 0
+
+- name: Store the PDM admin password for local CLI use
+  copy:
+    dest: "{{ pdm_password_file }}"
+    content: "{{ pdm_admin_password }}\n"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  when: pdm_admin_password | length > 0

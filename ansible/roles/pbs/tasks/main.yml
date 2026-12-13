@@ -1,0 +1,99 @@
+---
+- name: Install Proxmox archive keyring
+  get_url:
+    url: "{{ pbs_keyring_url }}"
+    dest: "{{ pbs_keyring_path }}"
+    mode: "0644"
+
+- name: Configure the PBS repository
+  copy:
+    dest: /etc/apt/sources.list.d/proxmox.sources
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      Types: deb
+      URIs: {{ pbs_repo_uri }}
+      Suites: {{ pbs_debian_suite }}
+      Components: {{ pbs_repo_components }}
+      Signed-By: {{ pbs_keyring_path }}
+
+- name: Preselect the grub-pc install device
+  debconf:
+    name: grub-pc
+    question: grub-pc/install_devices
+    value: "/dev/sda"
+    vtype: "multiselect"
+
+- name: Install Proxmox Backup Server
+  apt:
+    name: proxmox-backup-server
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Finish any pending dpkg configuration
+  command: dpkg --configure -a
+  changed_when: false
+  failed_when: false
+
+- name: Ensure the PBS proxy is running
+  systemd:
+    name: proxmox-backup-proxy
+    enabled: true
+    state: started
+
+- name: Wait for the PBS web UI
+  uri:
+    url: "https://127.0.0.1:8007/"
+    validate_certs: false
+    status_code: 200
+  register: pbs_ui_health
+  retries: 12
+  delay: 5
+  until: pbs_ui_health.status == 200
+
+- name: Ensure the datastore directory exists
+  file:
+    path: "{{ pbs_datastore_path }}"
+    state: directory
+    mode: "0755"
+
+- name: Read existing datastores
+  command: proxmox-backup-manager datastore list
+  register: pbs_datastores
+  changed_when: false
+
+- name: Create the PBS datastore if missing
+  command: >-
+    proxmox-backup-manager datastore create {{ pbs_datastore_name }} {{ pbs_datastore_path }}
+    --comment {{ pbs_datastore_comment | quote }}
+    --keep-daily {{ pbs_keep_daily }}
+    --keep-weekly {{ pbs_keep_weekly }}
+    --keep-monthly {{ pbs_keep_monthly }}
+  when: pbs_datastore_name not in pbs_datastores.stdout
+
+- name: Hash the configured PBS admin password
+  command: openssl passwd -6 "{{ pbs_admin_password }}"
+  register: pbs_admin_password_hash
+  changed_when: false
+  no_log: true
+  when: pbs_admin_password | length > 0
+
+- name: Set the host root password used for PBS PAM login
+  user:
+    name: root
+    password: "{{ pbs_admin_password_hash.stdout }}"
+    update_password: always
+  no_log: true
+  when: pbs_admin_password | length > 0
+
+- name: Store the PBS admin password for local use
+  copy:
+    dest: "{{ pbs_password_file }}"
+    content: "{{ pbs_admin_password }}\n"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  when: pbs_admin_password | length > 0

@@ -1,0 +1,16 @@
+---
+# Headplane in Limited Mode: basic UI via the Headscale HTTP API.
+# Full network-management/agent features need Headscale + Headplane on the
+# same host (Docker or native); see docs/multi-site-pdm-headscale-pilot.md.
+headplane_image: "ghcr.io/tale/headplane@sha256:b053a0a6699d0a67be3f0d9bae8e7dbe35ed67ae8448412adcbad7ea49866faa"
+headplane_container_name: "headplane"
+headplane_port: 3000
+headplane_base_url: "http://headscale-ui.tail.mhlab.me:3000"
+headscale_url: "https://headscale.mhlab.me"
+# From inside vmbr1, headscale.mhlab.me must resolve to the gateway Caddy
+# (10.0.0.10), not the public IP hairpin. Added to the container via
+# --add-host and to the VM /etc/hosts by the tailscale bootstrap.
+headscale_via_ip: "10.0.0.10"
+headplane_config_example_url: "https://raw.githubusercontent.com/tale/headplane/main/config.example.yaml"
+headplane_config_path: "/etc/headplane/config.yaml"
+headplane_data_path: "/var/lib/headplane"
