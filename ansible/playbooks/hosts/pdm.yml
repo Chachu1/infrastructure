@@ -21,6 +21,13 @@
 - name: Configure pdm
   hosts: pdm
   become: true
+  pre_tasks:
+    # Must run before the common role's apt cache update: the enterprise
+    # PDM repository returns 401 without a subscription.
+    - name: Disable the enterprise PDM repository (no-subscription pilot)
+      file:
+        path: /etc/apt/sources.list.d/pdm-enterprise.sources
+        state: absent
   vars:
     tailscale_hostname: "pdm"
     tailscale_tags:
