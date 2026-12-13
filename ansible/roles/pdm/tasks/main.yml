@@ -50,14 +50,13 @@
     - proxmox-datacenter-privileged-api
 
 - name: Wait for the PDM web UI
-  uri:
-    url: "https://127.0.0.1:8443/"
-    validate_certs: false
-    status_code: 200
+  # curl, not uri: the uri module hits a Python urllib3 cert_file bug here.
+  command: curl -k -fsS --max-time 10 -o /dev/null https://127.0.0.1:8443/
   register: pdm_ui_health
+  changed_when: false
   retries: 12
   delay: 5
-  until: pdm_ui_health.status == 200
+  until: pdm_ui_health.rc == 0
 
 - name: Hash the configured PDM admin password
   command: openssl passwd -6 "{{ pdm_admin_password }}"
