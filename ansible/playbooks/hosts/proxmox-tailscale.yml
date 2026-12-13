@@ -3,13 +3,13 @@
 # (management only in the pilot: no subnet routes are advertised and no
 # routes/DNS are accepted).
 # Run standalone: ansible-playbook playbooks/hosts/proxmox-tailscale.yml
-# CI targets proxmox_host (germany1) only: the runner cannot yet reach pve1
-# (its default gateway bypasses the gateway LXC; fixed by subnet routing
-# later). Run manually against pve_home from a tailnet/LAN host as needed:
-#   ansible-playbook playbooks/hosts/proxmox-tailscale.yml -i inventory/hosts.yml -l pve_home
+# CI reaches pve1 via its LAN IP through the gateway LXC (runner default
+# gateway is 10.0.0.10); guest-originated traffic to pve1's tailnet IP does
+# not route reliably (policy-routing asymmetry), so inventory uses the LAN IP.
+# Run standalone: ansible-playbook playbooks/hosts/proxmox-tailscale.yml
 
 - name: Join PVE hosts to the tailnet
-  hosts: proxmox_host
+  hosts: proxmox_host:pve_home
   gather_facts: true
   become: true
   roles:

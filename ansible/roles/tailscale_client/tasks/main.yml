@@ -75,6 +75,15 @@
   no_log: true
   when: (tailscale_backend_state | default('', true)) != 'Running'
 
+- name: Apply advertised routes on already-joined nodes
+  command: tailscale set --advertise-routes={{ tailscale_advertise_routes | join(',') }}
+  changed_when: false
+  when: tailscale_advertise_routes | length > 0
+
+- name: Apply route acceptance on already-joined nodes
+  command: tailscale set --accept-routes={{ tailscale_accept_routes | bool | ternary('true', 'false') }}
+  changed_when: false
+
 - name: Assert the node is joined
   command: tailscale status --json
   register: tailscale_status_after

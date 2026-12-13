@@ -123,10 +123,17 @@ headscale.mhlab.me:10.0.0.10` (gateway Caddy), avoiding the public-IP hairpin.
    then home over the tailnet once PBS joins the tailnet or the Germany
    subnet is advertised), a secondary PBS at a reliable site, and restore
    tests. Keep pgBackRest for PostgreSQL consistency.
-2. Subnet routing: advertise `10.0.0.0/24` from germany1 (needs a
-   return-path/no-masquerade fix on the gateway LXC for `100.64.0.0/10`);
-   create home `vmbr1` `10.0.1.0/24` and advertise only that. Decide the
-   home-LAN question separately (UniFi return route vs SNAT vs nothing).
+2. Subnet routing (partially done 2026-12-13): germany1 advertises
+   `10.0.0.0/24` (approved in Headscale; grant `tag:pve -> 10.0.0.0/24`
+   tcp/22,8006,8007) and pve1 accepts routes — `pve1 -> germany guests`
+   works. The CI runner's default gateway was fixed to the gateway LXC
+   (`10.0.0.10`) so CI reaches pve1 via its LAN IP through the UniFi tunnel;
+   guest-originated traffic to a peer's *tailnet* IP still hits a
+   policy-routing asymmetry on germany1 and is not relied upon. Still
+   pending: home `vmbr1` `10.0.1.0/24` (advertise only that, never the
+   whole home LAN for now), the gateway-LXC return-path/no-masquerade fix
+   for `100.64.0.0/10`, and the separate home-LAN decision (UniFi return
+   route vs SNAT vs nothing).
 3. Remove the public `proxmox.mhlab.me` Caddy/DNS route after a soak period,
    then retire the UniFi tunnel route.
 4. Repo: move Terraform state off the runner-local file to a locked remote
