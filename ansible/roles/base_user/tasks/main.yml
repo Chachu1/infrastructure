@@ -2,6 +2,18 @@
 # base_user - create the mohsin admin user with passwordless sudo and SSH key.
 # Applied to all LXCs and VMs (see playbooks/hosts/base.yml).
 
+# The PDM/PBS packages drop enterprise apt sources that return 401 without
+# a subscription and break every apt cache update on those VMs. The pilot
+# runs the no-subscription repositories, so remove the enterprise files
+# (absent = no-op on all other hosts) before the apt task below.
+- name: Remove no-subscription pilot enterprise apt sources
+  file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/apt/sources.list.d/pdm-enterprise.sources
+    - /etc/apt/sources.list.d/pbs-enterprise.sources
+
 - name: Install sudo for administrative access
   apt:
     name: sudo
