@@ -1,0 +1,28 @@
+---
+- name: Add the guest bridge to the PVE network configuration
+  blockinfile:
+    path: /etc/network/interfaces
+    marker: "# {mark} ANSIBLE GUEST_BRIDGE {{ guest_bridge_name }}"
+    block: |
+      auto {{ guest_bridge_name }}
+      iface {{ guest_bridge_name }} inet static
+          address {{ guest_bridge_address }}
+          bridge-ports none
+          bridge-stp off
+          bridge-fd 0
+
+- name: Check whether the guest bridge is up
+  command: ip link show {{ guest_bridge_name }}
+  register: guest_bridge_link
+  changed_when: false
+  failed_when: false
+
+- name: Bring the guest bridge up if needed
+  command: ifup {{ guest_bridge_name }}
+  when: guest_bridge_link.rc != 0
+
+- name: Assert the guest bridge has its address
+  command: ip -4 addr show {{ guest_bridge_name }}
+  register: guest_bridge_addr
+  changed_when: false
+  failed_when: guest_bridge_address not in guest_bridge_addr.stdout

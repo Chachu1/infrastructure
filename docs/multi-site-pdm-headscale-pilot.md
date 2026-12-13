@@ -144,9 +144,10 @@ headscale.mhlab.me:10.0.0.10` (gateway Caddy), avoiding the public-IP hairpin.
    fix for `100.64.0.0/10`, workstation `--accept-routes` for direct guest
    access, and the separate home-LAN decision (advertise nothing by default;
    UniFi return route vs SNAT if ever needed). Repeat the same pattern per
-   new site (unique /24 per site, advertise + approve + accept + grants);
-   a `pve2` node at Site B (`10.0.2.0/24`) already appeared on the tailnet
-   with its route serving — grants for that subnet are still to be added.
+   new site (unique /24 per site, advertise + approve + accept + grants) —
+   see `docs/multi-site-repo-plan.md`. The `pve2` node at Site B
+   (`10.0.2.0/24`) is on the tailnet with its route serving and mesh grants
+   added; its Terraform root lives under `terraform/sites/site-b/`.
 3. Remove the public `proxmox.mhlab.me` Caddy/DNS route after a soak period,
    then retire the UniFi tunnel route.
 4. Repo: move Terraform state off the runner-local file to a locked remote

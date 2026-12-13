@@ -11,7 +11,7 @@
 
 - import_playbook: hosts/proxmox.yml
 - import_playbook: hosts/proxmox-tailscale.yml
-- import_playbook: hosts/pve1-network.yml
+- import_playbook: hosts/guest-bridges.yml
 - import_playbook: hosts/base.yml
 - import_playbook: hosts/gateway.yml
 - import_playbook: hosts/headscale.yml
