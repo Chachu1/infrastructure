@@ -1,0 +1,11 @@
+---
+# pve2 (Site B) PVE host tailnet identity + guest bridge.
+# The node was first brought up at home (LAN 192.168.1.160) for setup; it
+# moves to Site B shortly — only the inventory connection address changes.
+tailscale_hostname: "pve2"
+tailscale_tags:
+  - "tag:pve"
+tailscale_advertise_routes:
+  - "10.0.2.0/24"
+tailscale_accept_routes: true
+guest_bridge_address: "10.0.2.1/24"

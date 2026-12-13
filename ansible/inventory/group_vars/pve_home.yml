@@ -9,3 +9,4 @@ tailscale_tags:
 tailscale_advertise_routes:
   - "10.0.1.0/24"
 tailscale_accept_routes: true
+guest_bridge_address: "10.0.1.1/24"

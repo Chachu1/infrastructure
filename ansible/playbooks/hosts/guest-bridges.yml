@@ -1,0 +1,12 @@
+---
+# guest-bridges - per-site guest bridge (vmbr1) on the remote PVE hosts.
+# Home: 10.0.1.1/24 (pve1), Site B: 10.0.2.1/24 (pve2). Each host advertises
+# its bridge subnet over the tailnet via proxmox-tailscale. The home LAN
+# (192.168.1.0/24) is deliberately NOT advertised. Idempotent; safe in CI.
+# Run standalone: ansible-playbook playbooks/hosts/guest-bridges.yml
+
+- name: Ensure per-site guest bridges
+  hosts: pve_home:pve_site_b
+  become: true
+  roles:
+    - guest_bridge
