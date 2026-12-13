@@ -5,3 +5,4 @@ tailscale_tags:
   - "tag:pve"
 tailscale_advertise_routes:
   - "10.0.0.0/24"
+tailscale_accept_routes: true

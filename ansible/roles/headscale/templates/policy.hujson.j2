@@ -11,6 +11,8 @@
     {"src": ["tag:pdm"], "dst": ["tag:pve"], "ip": ["tcp:22", "tcp:8006"]},
     {"src": ["tag:pve"], "dst": ["tag:pve"], "ip": ["tcp:22", "tcp:8006"]},
     {"src": ["tag:pve"], "dst": ["tag:pdm"], "ip": ["tcp:8443"]},
-    {"src": ["mhlab@"], "dst": ["tag:ui"], "ip": ["tcp:3000"]}
+    {"src": ["mhlab@"], "dst": ["tag:ui"], "ip": ["tcp:3000"]},
+    {"src": ["10.0.0.0/24"], "dst": ["10.0.1.0/24"], "ip": ["tcp:22", "tcp:8006", "tcp:8007", "tcp:5432"]},
+    {"src": ["10.0.1.0/24"], "dst": ["10.0.0.0/24"], "ip": ["tcp:22", "tcp:8006", "tcp:8007", "tcp:5432"]}
   ]
 }

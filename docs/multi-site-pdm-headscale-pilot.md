@@ -115,6 +115,13 @@ headscale.mhlab.me:10.0.0.10` (gateway Caddy), avoiding the public-IP hairpin.
   migration remains untested by design.
 - PBS primary datastore created and registered active as storage
   `pbs-primary` on germany1 (no backup jobs defined yet).
+- Home subnet routing PASSED (2026-12-13): `pve1` guest bridge
+  `vmbr1` `10.0.1.1/24` created, advertised and approved; cross-subnet
+  grants both ways (tcp/22, 8006, 8007, 5432). Verified with a throwaway
+  guest on `vmbr1` (destroyed afterwards): home guest → germany host/runner
+  ping, tcp/8006 and tcp/5432; germany runner and gateway-LXC guests →
+  home guest ping/tcp22. Guest→peer *tailnet* IP remains asymmetric on
+  germany1 — use subnet/LAN IPs from guests.
 
 ## Remaining work
 
@@ -123,17 +130,20 @@ headscale.mhlab.me:10.0.0.10` (gateway Caddy), avoiding the public-IP hairpin.
    then home over the tailnet once PBS joins the tailnet or the Germany
    subnet is advertised), a secondary PBS at a reliable site, and restore
    tests. Keep pgBackRest for PostgreSQL consistency.
-2. Subnet routing (partially done 2026-12-13): germany1 advertises
-   `10.0.0.0/24` (approved in Headscale; grant `tag:pve -> 10.0.0.0/24`
-   tcp/22,8006,8007) and pve1 accepts routes — `pve1 -> germany guests`
-   works. The CI runner's default gateway was fixed to the gateway LXC
+2. Subnet routing (germany <-> home done 2026-12-13): both hosts advertise
+   their guest subnets (`10.0.0.0/24`, `10.0.1.0/24`), approve them, and
+   accept routes; cross-subnet grants cover tcp/22, 8006, 8007, 5432.
+   The CI runner's default gateway was fixed to the gateway LXC
    (`10.0.0.10`) so CI reaches pve1 via its LAN IP through the UniFi tunnel;
    guest-originated traffic to a peer's *tailnet* IP still hits a
-   policy-routing asymmetry on germany1 and is not relied upon. Still
-   pending: home `vmbr1` `10.0.1.0/24` (advertise only that, never the
-   whole home LAN for now), the gateway-LXC return-path/no-masquerade fix
-   for `100.64.0.0/10`, and the separate home-LAN decision (UniFi return
-   route vs SNAT vs nothing).
+   policy-routing asymmetry on germany1 and is not relied upon (use
+   subnet/LAN IPs). Still pending: the gateway-LXC return-path/no-masquerade
+   fix for `100.64.0.0/10`, workstation `--accept-routes` for direct guest
+   access, and the separate home-LAN decision (advertise nothing by default;
+   UniFi return route vs SNAT if ever needed). Repeat the same pattern per
+   new site (unique /24 per site, advertise + approve + accept + grants);
+   a `pve2` node at Site B (`10.0.2.0/24`) already appeared on the tailnet
+   with its route serving — grants for that subnet are still to be added.
 3. Remove the public `proxmox.mhlab.me` Caddy/DNS route after a soak period,
    then retire the UniFi tunnel route.
 4. Repo: move Terraform state off the runner-local file to a locked remote
