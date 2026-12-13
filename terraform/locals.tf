@@ -272,6 +272,7 @@ locals {
       type         = "vm"
       distro       = "debian"
       vm_id        = 285
+      imported     = true
       cores        = 2
       memory       = 2048
       disk         = 50
@@ -285,6 +286,7 @@ locals {
       type         = "vm"
       distro       = "debian"
       vm_id        = 284
+      imported     = true
       cores        = 2
       memory       = 4096
       disk         = 50
@@ -296,6 +298,7 @@ locals {
       type         = "vm"
       distro       = "debian"
       vm_id        = 286
+      imported     = true
       cores        = 2
       memory       = 4096
       disk         = 500
@@ -307,6 +310,7 @@ locals {
       type         = "vm"
       distro       = "debian"
       vm_id        = 287
+      imported     = true
       cores        = 2
       memory       = 2048
       disk         = 50

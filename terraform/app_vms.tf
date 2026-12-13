@@ -22,7 +22,10 @@ resource "proxmox_virtual_environment_vm" "app" {
   vm_id     = each.value.vm_id
   name      = each.key
 
-  machine = "q35"
+  # Imported VMs (created manually, then `terraform import`) must not carry
+  # a clone block or machine/operating_system overrides: both force
+  # replacement of the running guest. New VMs get the defaults below.
+  machine = try(each.value.imported, false) ? null : "q35"
   bios    = "seabios"
 
   cpu {
@@ -34,9 +37,12 @@ resource "proxmox_virtual_environment_vm" "app" {
     dedicated = each.value.memory
   }
 
-  clone {
-    vm_id = local.vm_templates[try(each.value.distro, "debian")]
-    full  = true
+  dynamic "clone" {
+    for_each = try(each.value.imported, false) ? [] : [1]
+    content {
+      vm_id = local.vm_templates[try(each.value.distro, "debian")]
+      full  = true
+    }
   }
 
   disk {
@@ -67,8 +73,11 @@ resource "proxmox_virtual_environment_vm" "app" {
     user_data_file_id = proxmox_virtual_environment_file.cloud_init.id
   }
 
-  operating_system {
-    type = "l26"
+  dynamic "operating_system" {
+    for_each = try(each.value.imported, false) ? [] : [1]
+    content {
+      type = "l26"
+    }
   }
 
   agent {
