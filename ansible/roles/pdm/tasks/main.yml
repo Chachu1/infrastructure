@@ -1,4 +1,9 @@
 ---
+- name: Disable the enterprise PDM repository (no-subscription pilot)
+  file:
+    path: /etc/apt/sources.list.d/pdm-enterprise.sources
+    state: absent
+
 - name: Install Proxmox archive keyring
   command: curl -fsSL {{ pdm_keyring_url }} -o {{ pdm_keyring_path }}
   changed_when: false

@@ -1,4 +1,9 @@
 ---
+- name: Disable the enterprise PBS repository (no-subscription pilot)
+  file:
+    path: /etc/apt/sources.list.d/pbs-enterprise.sources
+    state: absent
+
 - name: Install Proxmox archive keyring
   command: curl -fsSL {{ pbs_keyring_url }} -o {{ pbs_keyring_path }}
   changed_when: false
