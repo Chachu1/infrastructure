@@ -131,7 +131,10 @@ headscale.mhlab.me:10.0.0.10` (gateway Caddy), avoiding the public-IP hairpin.
    then retire the UniFi tunnel route.
 4. Repo: move Terraform state off the runner-local file to a locked remote
    backend; finish multi-node inventory/provider parameterization for the
-   remaining sites.
+   remaining sites. Pilot VMs 284–287 and the `headscale.mhlab.me` DNS
+   record were imported into the runner state on 2026-12-13
+   (`imported = true` in locals; no clone/machine drift), so the Terraform
+   definitions are in sync and safe to apply from CI.
 5. Accounts: named PVE admins with TFA on every node; narrow the PDM token
    roles after capability testing.
 6. Operator access: join the workstation/laptop to the tailnet

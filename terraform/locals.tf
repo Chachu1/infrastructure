@@ -263,6 +263,61 @@ locals {
       internal_dns = "pvl-verifier"
     }
 
+    # ── Multi-site management pilot (PDM + Headscale) ─────────────────────
+    # Standalone-node model: no corosync cluster, no Ceph. PDM and Headscale
+    # run as separate VMs on germany1 and are reached over the tailnet /
+    # gateway Caddy, never as public PVE/PDM UIs. These VMs were created
+    # manually for the pilot and imported into Terraform state afterwards.
+    headscale = {
+      type         = "vm"
+      distro       = "debian"
+      vm_id        = 285
+      imported     = true
+      cores        = 2
+      memory       = 2048
+      disk         = 50
+      ip           = "10.0.0.84/24"
+      domain       = "headscale.mhlab.me"
+      port         = 8080
+      internal_dns = "headscale"
+    }
+
+    pdm = {
+      type         = "vm"
+      distro       = "debian"
+      vm_id        = 284
+      imported     = true
+      cores        = 2
+      memory       = 4096
+      disk         = 50
+      ip           = "10.0.0.85/24"
+      internal_dns = "pdm"
+    }
+
+    pbs-primary = {
+      type         = "vm"
+      distro       = "debian"
+      vm_id        = 286
+      imported     = true
+      cores        = 2
+      memory       = 4096
+      disk         = 500
+      ip           = "10.0.0.86/24"
+      internal_dns = "pbs-primary"
+    }
+
+    headscale-ui = {
+      type         = "vm"
+      distro       = "debian"
+      vm_id        = 287
+      imported     = true
+      cores        = 2
+      memory       = 2048
+      disk         = 50
+      ip           = "10.0.0.87/24"
+      internal_dns = "headscale-ui"
+    }
+
     # ── Matcher Judge/Executor split (issue #85) ──────────────────────────
     # Judge: pure decision producer. Reads `pending` rows from
     # match_review_queue, calls OpenRouter, writes accepted/rejected. Never
