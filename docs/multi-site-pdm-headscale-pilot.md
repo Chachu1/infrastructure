@@ -51,11 +51,14 @@ Existing paths still in place during the pilot:
   via `10.0.0.10`. PVE hosts joined with `--accept-dns=false` for the pilot
   so their resolvers are unchanged.
 - Embedded DERP is enabled (region 999, public IPv4 set, STUN `3478` DNATed
-  by the `proxmox_host` role). Note: `tailscale netcheck` currently shows the
-  embedded region unreachable from both pilot nodes, while direct paths work
-  and the Tailscale public DERP map is still offered as fallback. Investigate
-  the STUN return path (guest -> gateway LXC masquerade) before relying on
-  the embedded relay for CGNAT sites.
+  by the `proxmox_host` role, bound explicitly to the VM IPv4). Fixed
+  2026-12-13: Hetzner firewall must allow inbound UDP/3478, and the gateway
+  LXC exempts the Headscale VM from masquerade so STUN replies keep their
+  source for the host DNAT reversal. `tailscale netcheck` now reports the
+  embedded region (~111–127 ms from home clients) and receives its STUN
+  replies; the Tailscale public DERP map remains as fallback. (Inside
+  germany1 netcheck still shows no IPv4 endpoint — the public-IP hairpin —
+  which is expected and harmless.)
 - Registration: single-use preauth keys with tags. On Headscale >= 0.28 do
   **not** pass `--advertise-tags` with a preauth key (hard-rejected); tags
   come from the key. Expire unused keys (`headscale preauthkeys expire`).
