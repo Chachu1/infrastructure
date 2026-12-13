@@ -5,11 +5,13 @@ resource "cloudflare_record" "service" {
     if try(svc.domain, "") != ""
   }
 
-  zone_id         = var.cloudflare_zone_id
-  name            = each.value.domain
-  value           = "168.119.81.167"
-  type            = "A"
-  proxied         = true
+  zone_id = var.cloudflare_zone_id
+  name    = each.value.domain
+  value   = "168.119.81.167"
+  type    = "A"
+  # Headscale must be DNS-only: Tailscale clients speak the control/DERP
+  # protocols directly to Caddy/Headscale, not through the Cloudflare proxy.
+  proxied         = each.key != "headscale"
   allow_overwrite = true
 }
 
