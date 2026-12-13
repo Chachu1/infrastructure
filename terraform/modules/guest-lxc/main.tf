@@ -48,9 +48,10 @@ resource "proxmox_virtual_environment_container" "this" {
     type             = var.os_type
   }
 
+  unprivileged = var.unprivileged
+
   features {
-    nesting      = true
-    unprivileged = var.unprivileged
+    nesting = true
   }
 
   started = true
