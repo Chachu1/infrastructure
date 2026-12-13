@@ -1,9 +1,11 @@
 ---
 - name: Install the Tailscale apt keyring
-  get_url:
-    url: "https://pkgs.tailscale.com/stable/debian/{{ tailscale_debian_codename }}.noarmor.gpg"
-    dest: /usr/share/keyrings/tailscale-archive-keyring.gpg
-    mode: "0644"
+  # NOTE: curl, not get_url — get_url fails on the PVE host Python with
+  # "HTTPSConnection.__init__() got an unexpected keyword argument 'cert_file'".
+  command: >-
+    curl -fsSL https://pkgs.tailscale.com/stable/debian/{{ tailscale_debian_codename }}.noarmor.gpg
+    -o /usr/share/keyrings/tailscale-archive-keyring.gpg
+  changed_when: false
 
 - name: Configure the Tailscale apt repository
   copy:

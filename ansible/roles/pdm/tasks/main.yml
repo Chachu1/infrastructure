@@ -1,9 +1,7 @@
 ---
 - name: Install Proxmox archive keyring
-  get_url:
-    url: "{{ pdm_keyring_url }}"
-    dest: "{{ pdm_keyring_path }}"
-    mode: "0644"
+  command: curl -fsSL {{ pdm_keyring_url }} -o {{ pdm_keyring_path }}
+  changed_when: false
 
 - name: Configure the PDM repository
   copy:

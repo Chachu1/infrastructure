@@ -1,9 +1,7 @@
 ---
 - name: Install Proxmox archive keyring
-  get_url:
-    url: "{{ pbs_keyring_url }}"
-    dest: "{{ pbs_keyring_path }}"
-    mode: "0644"
+  command: curl -fsSL {{ pbs_keyring_url }} -o {{ pbs_keyring_path }}
+  changed_when: false
 
 - name: Configure the PBS repository
   copy:

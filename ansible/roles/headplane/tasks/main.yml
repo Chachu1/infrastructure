@@ -22,10 +22,10 @@
     - "{{ headplane_data_path }}"
 
 - name: Download the upstream example configuration
-  get_url:
-    url: "{{ headplane_config_example_url }}"
-    dest: /tmp/config.example.yaml
-    mode: "0644"
+  command: curl -fsSL {{ headplane_config_example_url }} -o /tmp/config.example.yaml
+  args:
+    creates: /tmp/config.example.yaml
+  changed_when: false
 
 - name: Deploy the Headplane config patcher
   template:
