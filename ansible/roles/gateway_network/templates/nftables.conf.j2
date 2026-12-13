@@ -61,6 +61,11 @@ table ip nat {
         # Masquerade outgoing traffic from private network to home network via WireGuard
         ip saddr {{ private_subnet }} oifname "wg0" masquerade
 
+        # Preserve the Headscale VM's source address on the way to the host:
+        # its STUN replies ride the host's UDP/3478 DNAT, and masquerading
+        # them to this gateway breaks the DNAT return path (DERP netcheck).
+        ip saddr {{ headscale_ip }} oifname "eth0" return
+
         # Masquerade outgoing traffic from private network to internet via Proxmox host
         ip saddr {{ private_subnet }} oifname "eth0" masquerade
 
