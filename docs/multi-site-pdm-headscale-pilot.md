@@ -1,0 +1,149 @@
+# Multi-site Proxmox Pilot — PDM + Headscale (Germany + Home)
+
+Status: pilot deployed 2026-12-11 for `germany1` (Hetzner) and `pve1` (home)
+only. The remaining NAT sites are added later using this same pattern.
+The nodes stay **standalone**: no corosync cluster, no Ceph, no shared storage.
+
+## Decisions locked for the pilot
+
+- Scope: Germany + home only; other sites later.
+- Germany host SSH is gated at the **Hetzner firewall** (owner-managed):
+  no public `tcp/22` allow rule. The temporary host iptables SSH allowlist
+  used during the pilot was removed on 2026-12-11. Break-glass: add a
+  temporary Hetzner allow for the current home public IP, or use the
+  Hetzner KVM console. WireGuard/tailnet SSH paths do not traverse the
+  public TCP/22 rule.
+- Headscale is served publicly as `https://headscale.mhlab.me` behind the
+  existing gateway Caddy (DNS-only Cloudflare record, UDP 3478 DNATed to the
+  Headscale VM for STUN).
+- The home LAN (`192.168.1.0/24`) is **not** advertised. Revisit later; the
+  planned routed guest subnet for home is a dedicated bridge `10.0.1.0/24`.
+- Migrations are offline/restart first over the WAN. Live migration only
+  after a successful test and a compatible (generic) guest CPU model.
+
+## Topology
+
+| Node | Role | Private IP | Tailnet IP | Tags |
+|---|---|---|---|---|
+| `germany1` | PVE host (public 168.119.81.167) | `10.0.0.1` (`vmbr1`) | `100.64.0.1` | `tag:pve` |
+| `headscale` | Headscale VM 285 on germany1 | `10.0.0.84` | — (control server, does not join) | — |
+| `pdm` | PDM VM 284 on germany1, UI `:8443` tailnet-only | `10.0.0.85` | `100.64.0.3` | `tag:pdm` |
+| `pbs-primary` | PBS VM 286 on germany1, UI `:8007`, datastore `/srv/pbs-primary` (500 GiB) | `10.0.0.86` | — (not yet on tailnet) | — |
+| `headscale-ui` | Headplane VM 287 on germany1 (Limited Mode, Docker) | `10.0.0.87` | `100.64.0.5` | `tag:ui` |
+| `ryzen-mint` | Operator workstation | home LAN | `100.64.0.4` | user `mhlab` (untagged) |
+| `pve1` | PVE host at home | `192.168.1.149` (`vmbr0`) | `100.64.0.2` | `tag:pve` |
+
+Existing paths still in place during the pilot:
+
+- UniFi WireGuard tunnel (`192.168.1.0/24` <-> `10.0.0.0/24` via gateway LXC).
+  Keep until the tailnet path has soaked.
+- Proxy WireGuard hub (`10.10.0.0/24`, UDP 51821) from the proxy-orchestrator
+  work. Unrelated to Headscale (`100.64.0.0/10`); they coexist.
+
+## Headscale
+
+- Version: 0.29.8 `.deb` on VM 285 (`/etc/headscale/config.yaml`,
+  `/var/lib/headscale/`, policy `/etc/headscale/policy.hujson`).
+- `server_url: https://headscale.mhlab.me`, listens on `10.0.0.84:8080`
+  behind Caddy; `trusted_proxies: [10.0.0.10/32]` so Caddy-supplied
+  `True-Client-IP`/`X-Real-IP` are honoured.
+- MagicDNS base domain `tail.mhlab.me`, split DNS for `internal.mhlab.me`
+  via `10.0.0.10`. PVE hosts joined with `--accept-dns=false` for the pilot
+  so their resolvers are unchanged.
+- Embedded DERP is enabled (region 999, public IPv4 set, STUN `3478` DNATed
+  by the `proxmox_host` role). Note: `tailscale netcheck` currently shows the
+  embedded region unreachable from both pilot nodes, while direct paths work
+  and the Tailscale public DERP map is still offered as fallback. Investigate
+  the STUN return path (guest -> gateway LXC masquerade) before relying on
+  the embedded relay for CGNAT sites.
+- Registration: single-use preauth keys with tags. On Headscale >= 0.28 do
+  **not** pass `--advertise-tags` with a preauth key (hard-rejected); tags
+  come from the key. Expire unused keys (`headscale preauthkeys expire`).
+
+Grants (deny-by-default):
+
+- `mhlab@` -> `tag:pve` tcp/22, tcp/8006; `mhlab@` -> `tag:pdm` tcp/22, tcp/8443;
+  `mhlab@` -> `tag:ui` tcp/3000
+- `tag:pdm` -> `tag:pve` tcp/22, tcp/8006
+- `tag:pve` -> `tag:pve` tcp/22, tcp/8006; `tag:pve` -> `tag:pdm` tcp/8443
+
+Back up `/etc/headscale` and `/var/lib/headscale` before upgrades.
+
+Web UI (Headplane, Limited Mode): Headscale ships no admin UI. Headplane
+runs in Docker on VM 287 at `http://headscale-ui.tail.mhlab.me:3000/admin`
+(tailnet-only, plain HTTP inside the WireGuard tunnel). Login uses a
+Headscale API key (`headscale apikeys create --expiration 90d`); the pilot
+key is stored mode 0600 at `/root/headscale-api-key.txt` on VM 287 with a
+copy in `/root/pilot-backups-20261211/` on germany1. Limited Mode covers
+nodes/users/ACLs/pre-auth keys via the HTTP API — it cannot edit Headscale
+DNS/settings or offer browser SSH (those need Headplane + Headscale on the
+same host). The container reaches Headscale via `--add-host
+headscale.mhlab.me:10.0.0.10` (gateway Caddy), avoiding the public-IP hairpin.
+
+## PDM
+
+- VM 284, PDM 1.2.x from the `pdm-no-subscription` repo, UI
+  `https://100.64.0.3:8443` over the tailnet only (no public Caddy vhost).
+  Initial login is `root@pam` with the VM root password; the bootstrap
+  password was rotated by the owner on 2026-12-11 and the on-VM copy deleted.
+- Remotes: `germany1` (`100.64.0.1`, self-signed cert pinned by fingerprint)
+  and `pve1` (public Let's Encrypt cert for `pve1.mhlab.me`; the PDM VM
+  resolves that name to `100.64.0.2` via `/etc/hosts` and no fingerprint is
+  pinned, so rotations are handled by the system trust store).
+- Each PVE node has a dedicated `pdm-svc@pve!pdm` API token (Administrator
+  role at `/` for the pilot). Token secrets live in PDM's
+  `/etc/proxmox-datacenter-manager/remotes.shadow` — never commit them.
+  To rotate: create a new token on the PVE node, then
+  `proxmox-datacenter-manager-admin remote update <id> --token <new>`.
+
+## Verification performed
+
+- `https://headscale.mhlab.me/health` passes through Caddy.
+- All three tailnet nodes online; PDM lists both remotes online and their guests.
+- Direct paths: germany1 <-> pdm ~1 ms (same host), germany1 <-> pve1 direct
+  at the existing internet RTT (~108 ms).
+- Public SSH to germany1 is blocked at the Hetzner firewall (verified
+  2026-12-11 14:20 UTC: public `22`/`8006`/`8443` timeout, `80`/`443` open,
+  Headscale health passes). WG path (`root@10.0.0.1`) and tailnet path work,
+  and the PDM UI answers HTTP 200 over the tailnet.
+- Offline remote-migration test PASSED (throwaway LXC 900, `pve1 -> germany1`
+  with `local-lvm:lvmthin` + `vmbr0:vmbr1` mappings, source deleted):
+  1 GiB disk migrated in 15:49 (~1.1 MB/s — the home upload / high-RTT path
+  is the bottleneck). On germany1 the guest was re-addressed to
+  `10.0.0.90/24` via the gateway LXC, verified host/gateway/internet reach,
+  and then destroyed. Plan production migration windows accordingly; live
+  migration remains untested by design.
+- PBS primary datastore created and registered active as storage
+  `pbs-primary` on germany1 (no backup jobs defined yet).
+
+## Remaining work
+
+1. PBS: primary VM + `pbs-primary` datastore are deployed and registered as
+   storage on germany1. Still pending: backup jobs (germany1 guests first,
+   then home over the tailnet once PBS joins the tailnet or the Germany
+   subnet is advertised), a secondary PBS at a reliable site, and restore
+   tests. Keep pgBackRest for PostgreSQL consistency.
+2. Subnet routing: advertise `10.0.0.0/24` from germany1 (needs a
+   return-path/no-masquerade fix on the gateway LXC for `100.64.0.0/10`);
+   create home `vmbr1` `10.0.1.0/24` and advertise only that. Decide the
+   home-LAN question separately (UniFi return route vs SNAT vs nothing).
+3. Remove the public `proxmox.mhlab.me` Caddy/DNS route after a soak period,
+   then retire the UniFi tunnel route.
+4. Repo: move Terraform state off the runner-local file to a locked remote
+   backend; finish multi-node inventory/provider parameterization for the
+   remaining sites.
+5. Accounts: named PVE admins with TFA on every node; narrow the PDM token
+   roles after capability testing.
+6. Operator access: join the workstation/laptop to the tailnet
+   (`tag:admin` or user `mhlab`) for PDM UI access.
+
+## Rollback
+
+Additive pilot — nothing above removes the existing UniFi tunnel.
+
+- Stop/destroy VMs 284/285 (PDM/Headscale) on germany1.
+- On both PVE hosts: `tailscale down` / remove the tailscale apt source.
+- Remove the `:3478` DNAT on germany1 (`iptables-save` again), remove the
+  Caddy `headscale.mhlab.me` block and the DNS-only record, delete the
+  `pdm-svc` tokens/users on the PVE nodes, and adjust the Hetzner firewall
+  SSH rule as needed for recovery access.

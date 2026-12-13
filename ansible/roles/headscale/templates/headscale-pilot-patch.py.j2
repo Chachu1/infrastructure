@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Patch the packaged Headscale config for the mhlab pilot. Idempotent."""
+import re
+import sys
+from pathlib import Path
+
+CFG = Path("/etc/headscale/config.yaml")
+SERVER_URL = {{ headscale_server_url | to_json }}
+LISTEN_ADDR = {{ headscale_listen_addr | to_json }}
+TRUSTED_PROXIES = {{ headscale_trusted_proxies | to_json }}
+DERP_IPV4 = {{ headscale_derp_ipv4 | to_json }}
+POLICY_PATH = {{ headscale_policy_path | to_json }}
+BASE_DOMAIN = {{ headscale_dns_base_domain | to_json }}
+SPLIT_DOMAIN = {{ headscale_split_dns_domain | to_json }}
+SPLIT_SERVER = {{ headscale_split_dns_server | to_json }}
+
+lines = CFG.read_text().splitlines()
+out = []
+changed = 0
+section = None
+i = 0
+
+def set_line(old, new):
+    global changed
+    if old != new:
+        changed += 1
+    return new
+
+while i < len(lines):
+    line = lines[i]
+    stripped = line.strip()
+    indent = len(line) - len(line.lstrip(" "))
+    if indent == 0 and stripped.endswith(":") and not stripped.startswith("#"):
+        section = stripped[:-1]
+    if indent == 0 and stripped.startswith("server_url:"):
+        out.append(set_line(line, f"server_url: {SERVER_URL}")); i += 1; continue
+    if indent == 0 and stripped.startswith("listen_addr:"):
+        out.append(set_line(line, f"listen_addr: {LISTEN_ADDR}")); i += 1; continue
+    if indent == 0 and stripped.startswith("trusted_proxies:"):
+        block = ["trusted_proxies:"] + [f"  - {p}" for p in TRUSTED_PROXIES]
+        # Consume an existing inline value or following list items.
+        j = i + 1
+        while j < len(lines) and re.match(r"^\s+-\s+", lines[j]):
+            j += 1
+        if lines[i:j] != block:
+            changed += 1
+        out.extend(block); i = j; continue
+    if section == "derp" and re.match(r"^\s+enabled:\s+(true|false)$", line):
+        out.append(set_line(line, re.sub(r"(true|false)$", "true", line))); i += 1; continue
+    if section == "derp" and re.match(r"^\s+ipv4:\s+", line):
+        out.append(set_line(line, re.sub(r"ipv4:\s+.*$", f"ipv4: {DERP_IPV4}", line))); i += 1; continue
+    if section == "derp" and re.match(r"^\s+ipv6:\s+2001:db8::1$", line):
+        changed += 1; i += 1; continue
+    if section == "policy" and re.match(r"^\s+path:\s+", line):
+        out.append(set_line(line, re.sub(r"path:\s+.*$", f"path: {POLICY_PATH}", line))); i += 1; continue
+    if section == "dns" and re.match(r"^\s+base_domain:\s+", line):
+        out.append(set_line(line, re.sub(r"base_domain:\s+.*$", f"base_domain: {BASE_DOMAIN}", line))); i += 1; continue
+    if section == "dns" and indent == 4 and stripped.startswith("split:"):
+        block = ["    split:", f"      {SPLIT_DOMAIN}:", f"        - {SPLIT_SERVER}"]
+        j = i + 1
+        while j < len(lines):
+            nindent = len(lines[j]) - len(lines[j].lstrip(" "))
+            if lines[j].strip() and nindent <= 4:
+                break
+            j += 1
+        if lines[i:j] != block:
+            changed += 1
+        out.extend(block); i = j; continue
+    out.append(line); i += 1
+
+CFG.write_text("\n".join(out) + "\n")
+print(f"changed={changed}")
+sys.exit(0)

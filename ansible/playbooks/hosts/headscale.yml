@@ -1,0 +1,27 @@
+---
+# headscale - self-hosted Tailscale control server (VM 285, 10.0.0.84).
+# Reached publicly only as https://headscale.mhlab.me via the gateway Caddy;
+# STUN UDP 3478 is DNATed by the proxmox_host role.
+# Run standalone: ansible-playbook playbooks/hosts/headscale.yml
+
+- name: Bootstrap headscale
+  hosts: headscale
+  gather_facts: false
+  tasks:
+    - name: Wait for SSH
+      wait_for_connection:
+        timeout: 60
+
+    - name: Install Python
+      raw: which python3 || (apt-get update -qq || true; apt-get install -y -qq python3)
+      changed_when: false
+
+    - name: Gather facts
+      setup:
+
+- name: Configure headscale
+  hosts: headscale
+  become: true
+  roles:
+    - common
+    - headscale

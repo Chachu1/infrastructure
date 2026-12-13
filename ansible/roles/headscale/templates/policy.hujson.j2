@@ -1,0 +1,14 @@
+{
+  "tagOwners": {
+    "tag:pve": ["mhlab@"],
+    "tag:pdm": ["mhlab@"],
+    "tag:admin": ["mhlab@"]
+  },
+  "grants": [
+    {"src": ["mhlab@"], "dst": ["tag:pve"], "ip": ["tcp:22", "tcp:8006"]},
+    {"src": ["mhlab@"], "dst": ["tag:pdm"], "ip": ["tcp:22", "tcp:8443"]},
+    {"src": ["tag:pdm"], "dst": ["tag:pve"], "ip": ["tcp:22", "tcp:8006"]},
+    {"src": ["tag:pve"], "dst": ["tag:pve"], "ip": ["tcp:22", "tcp:8006"]},
+    {"src": ["tag:pve"], "dst": ["tag:pdm"], "ip": ["tcp:8443"]}
+  ]
+}

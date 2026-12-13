@@ -1,0 +1,4 @@
+---
+- name: Restart headplane container
+  command: docker restart {{ headplane_container_name }}
+  changed_when: true

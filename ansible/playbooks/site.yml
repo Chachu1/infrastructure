@@ -10,8 +10,13 @@
 # Idempotent - safe to run against everything on every push.
 
 - import_playbook: hosts/proxmox.yml
+- import_playbook: hosts/proxmox-tailscale.yml
 - import_playbook: hosts/base.yml
 - import_playbook: hosts/gateway.yml
+- import_playbook: hosts/headscale.yml
+- import_playbook: hosts/pdm.yml
+- import_playbook: hosts/pbs-primary.yml
+- import_playbook: hosts/headscale-ui.yml
 - import_playbook: hosts/uptime-kuma.yml
 - import_playbook: hosts/postgres.yml
 - import_playbook: hosts/categorizer.yml

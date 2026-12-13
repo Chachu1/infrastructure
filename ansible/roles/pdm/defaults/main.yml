@@ -1,0 +1,11 @@
+---
+pdm_debian_suite: "trixie"
+pdm_repo_uri: "http://download.proxmox.com/debian/pdm"
+pdm_repo_components: "pdm-no-subscription"
+pdm_keyring_url: "https://enterprise.proxmox.com/debian/proxmox-archive-keyring-trixie.gpg"
+pdm_keyring_path: "/usr/share/keyrings/proxmox-archive-keyring.gpg"
+# Set in Ansible Vault for a fresh install. Empty means: leave the host root
+# password unchanged (the pilot VM already has one in /root/.pdm-root-password,
+# mode 0600, created during bootstrap).
+pdm_admin_password: ""
+pdm_password_file: "/root/.pdm-root-password"

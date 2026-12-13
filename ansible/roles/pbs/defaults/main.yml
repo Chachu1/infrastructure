@@ -1,0 +1,16 @@
+---
+pbs_debian_suite: "trixie"
+pbs_repo_uri: "http://download.proxmox.com/debian/pbs"
+pbs_repo_components: "pbs-no-subscription"
+pbs_keyring_url: "https://enterprise.proxmox.com/debian/proxmox-archive-keyring-trixie.gpg"
+pbs_keyring_path: "/usr/share/keyrings/proxmox-archive-keyring.gpg"
+pbs_datastore_name: "pbs-primary"
+pbs_datastore_path: "/srv/pbs-primary"
+pbs_datastore_comment: "Primary PBS datastore (germany1 VM 286)"
+pbs_keep_daily: 7
+pbs_keep_weekly: 4
+pbs_keep_monthly: 3
+# Set in Ansible Vault for a fresh install. Empty leaves the host root
+# password unchanged (pilot VM keeps one in /root/.pbs-root-password, 0600).
+pbs_admin_password: ""
+pbs_password_file: "/root/.pbs-root-password"

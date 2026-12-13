@@ -1,0 +1,32 @@
+---
+# headscale-ui - Headplane (Limited Mode) for Headscale, VM 287 (10.0.0.87).
+# Tailnet-only at http://headscale-ui.tail.mhlab.me:3000/admin, login with a
+# Headscale API key. Limited Mode has no DNS/settings editing or browser SSH.
+# Run standalone: ansible-playbook playbooks/hosts/headscale-ui.yml
+
+- name: Bootstrap headscale-ui
+  hosts: headscale-ui
+  gather_facts: false
+  tasks:
+    - name: Wait for SSH
+      wait_for_connection:
+        timeout: 60
+
+    - name: Install Python
+      raw: which python3 || (apt-get update -qq || true; apt-get install -y -qq python3)
+      changed_when: false
+
+    - name: Gather facts
+      setup:
+
+- name: Configure headscale-ui
+  hosts: headscale-ui
+  become: true
+  vars:
+    tailscale_hostname: "headscale-ui"
+    tailscale_tags:
+      - "tag:ui"
+  roles:
+    - common
+    - headplane
+    - tailscale_client

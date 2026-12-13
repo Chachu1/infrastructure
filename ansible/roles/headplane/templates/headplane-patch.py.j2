@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""Generate /etc/headplane/config.yaml from upstream's example config.
+
+Reuses an existing 32-char cookie_secret when present so reruns do not
+invalidate sessions. Only pilot-specific values are patched; everything
+else tracks upstream's example for the chosen config source.
+"""
+import re
+import secrets
+import string
+from pathlib import Path
+
+CFG = Path({{ headplane_config_path | to_json }})
+EXAMPLE = Path("/tmp/config.example.yaml")
+
+secret = None
+if CFG.exists():
+    m = re.search(r'cookie_secret:\s*"([^"]+)"', CFG.read_text())
+    if m and len(m.group(1)) == 32:
+        secret = m.group(1)
+if not secret:
+    secret = "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(32))
+
+s = EXAMPLE.read_text()
+s = s.replace('"http://localhost:3000"', {{ headplane_base_url | to_json }}, 1)
+s = s.replace('"<change_me_to_something_secure!>"', f'"{secret}"', 1)
+s = s.replace("cookie_secure: true", "cookie_secure: false", 1)
+s = s.replace('"http://headscale:5000"', {{ headscale_url | to_json }}, 1)
+# Limited Mode on a separate VM: no shared Headscale config file.
+s = s.replace(
+    '\n  config_path: "/etc/headscale/config.yaml"',
+    '\n  # config_path disabled in limited mode (separate VM)',
+    1,
+)
+CFG.write_text(s)
+print("config written")

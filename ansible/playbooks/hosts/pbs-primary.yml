@@ -1,0 +1,27 @@
+---
+# pbs-primary - primary Proxmox Backup Server (VM 286, 10.0.0.86, UI on 8007).
+# Registered as storage `pbs-primary` on germany1. Backup jobs are defined
+# separately; pgBackRest remains the PostgreSQL-consistent backup path.
+# Run standalone: ansible-playbook playbooks/hosts/pbs-primary.yml
+
+- name: Bootstrap pbs-primary
+  hosts: pbs-primary
+  gather_facts: false
+  tasks:
+    - name: Wait for SSH
+      wait_for_connection:
+        timeout: 60
+
+    - name: Install Python
+      raw: which python3 || (apt-get update -qq || true; apt-get install -y -qq python3)
+      changed_when: false
+
+    - name: Gather facts
+      setup:
+
+- name: Configure pbs-primary
+  hosts: pbs-primary
+  become: true
+  roles:
+    - common
+    - pbs

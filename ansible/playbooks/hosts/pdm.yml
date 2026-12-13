@@ -1,0 +1,31 @@
+---
+# pdm - Proxmox Datacenter Manager (VM 284, 10.0.0.85, UI on 8443 over the
+# tailnet only). Remotes are standalone PVE nodes; no cluster is formed.
+# Run standalone: ansible-playbook playbooks/hosts/pdm.yml
+
+- name: Bootstrap pdm
+  hosts: pdm
+  gather_facts: false
+  tasks:
+    - name: Wait for SSH
+      wait_for_connection:
+        timeout: 60
+
+    - name: Install Python
+      raw: which python3 || (apt-get update -qq || true; apt-get install -y -qq python3)
+      changed_when: false
+
+    - name: Gather facts
+      setup:
+
+- name: Configure pdm
+  hosts: pdm
+  become: true
+  vars:
+    tailscale_hostname: "pdm"
+    tailscale_tags:
+      - "tag:pdm"
+  roles:
+    - common
+    - pdm
+    - tailscale_client

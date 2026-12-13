@@ -1,0 +1,9 @@
+---
+# pve1 (home) PVE host tailnet identity (management-only pilot).
+# NOTE: do not advertise the whole home LAN (192.168.1.0/24) yet; a dedicated
+# guest bridge (10.0.1.0/24) is the planned routed subnet. See
+# docs/multi-site-pdm-headscale-pilot.md.
+tailscale_hostname: "pve1"
+tailscale_tags:
+  - "tag:pve"
+tailscale_advertise_routes: []
