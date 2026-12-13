@@ -48,6 +48,6 @@ module "guests" {
   template_file_id = local.template_file_id
   ssh_public_key   = var.ssh_public_key
   password         = var.proxmox_password != "" ? var.proxmox_password : null
-  unprivileged     = try(each.value.unprivileged, false)
+  unprivileged     = try(each.value.unprivileged, true)
   description      = try(each.value.description, "")
 }
