@@ -30,7 +30,7 @@ app_env_vars:
   # Retailers whose PDPs are IP-blocked (Cloudflare challenges the datacenter
   # egress) are routed through a no-auth residential SOCKS5 proxy on the docker
   # host (192.168.1.207:1080, home LAN). See Price_Tracker
-  # .agents/docs/enrichment-status.md → "Bot Protection / Proxy Routing".
+  # docs/ARCHITECTURE.md → "Bot Protection / Proxy Routing".
   # Swas PDPs sit behind a Cloudflare managed challenge; they are fetched
   # through FlareSolverr (on the docker host) with the same residential proxy.
   # Lulu PDPs also serve a Cloudflare "Attention Required" shell from the
