@@ -26,7 +26,7 @@ The cost is a little more structure (shared modules keep code DRY).
 |---|---|---|---|---|---|---|
 | germany1 | 9.2.10 | 12T / 62 GiB | `lvmthin` (~6.9 TiB free) | `vmbr1` 10.0.0.1/24 | 100.64.0.1 | TF-managed; gateway LXC fronts guests |
 | pve1 (home) | 9.2.20 | 4T / 62 GiB | `local-lvm` | `vmbr1` 10.0.1.1/24 | 100.64.0.2 | Personal LAN guests stay manual |
-| pve2 (Site B) | 9.3.1 | 4T / 7.6 GiB | `local-lvm` (fresh) | `vmbr1` 10.0.2.1/24 | 100.64.0.8 | Empty, at home LAN 192.168.1.160 for now |
+| pve2 (Site B) | 9.3.1 | 4T / 7.6 GiB | `local-lvm` (fresh) | `vmbr1` 10.0.2.1/24 | 100.64.0.8 | Empty; `vmbr0` is DHCP (at home currently 192.168.1.96), ready for Site B |
 
 All nodes: NTP synced, standalone (no corosync/Ceph), Headscale clients with
 `tag:pve`, guest subnets advertised + approved.
@@ -74,8 +74,12 @@ docs/multi-site-pdm-headscale-pilot.md        # pilot runbook (live state)
   both (pve1 via LAN through gateway, pve2 via tailnet).
 - [x] **1. Scaffolding** — modules + site roots + mesh grants + guest-bridge
   role; germany root unchanged (plan stays clean).
-- [ ] **2. Site-B proof** — code-deploy a throwaway LXC on pve2 from the
-  runner, verify cross-site reachability, destroy via Terraform.
+- [x] **2. Site-B proof** — code-deployed a throwaway LXC on pve2 from the
+  runner (`10.0.2.10`), verified cross-site reachability, destroyed via
+  Terraform (state clean/empty). Also switched `pve2` `vmbr0` to DHCP and
+  changed its persistent SSH allowlist to RFC1918-on-`vmbr0` + tailnet;
+  pre-move config backup copied to germany1
+  `/root/pilot-backups-20261215/pve2-pre-move-20261215.tgz`.
 - [ ] **3. Home guests** — first real service on pve1 `vmbr1` via `sites/home`.
 - [ ] **4. CI per site** — path-filtered jobs per site root, GitHub Secrets
   per site (`PROXMOX_URL_<SITE>`, `PROXMOX_TOKEN_<SITE>`), inventory
@@ -85,3 +89,28 @@ docs/multi-site-pdm-headscale-pilot.md        # pilot runbook (live state)
 - [ ] **Later** — guest-vm module for the first VM service; brownfield
   adoption per guest (only with maintenance windows); PDM remains the
   migration tool between these independently managed nodes.
+
+## pve2 move readiness (2026-12-15)
+
+Done:
+
+- `pve2` `vmbr0` switched from static `192.168.1.160/24` to DHCP; verified it
+  leases at home, auto-configures route/DNS, and Tailscale reconnects with the
+  same tailnet IP `100.64.0.8` and route `10.0.2.0/24`.
+- Persistent SSH allowlist now allows RFC1918 sources on `vmbr0`, plus
+  `100.64.0.0/10` and loopback; other public TCP/22 is dropped. No Site B LAN
+  subnet needs to be known in advance.
+- Pre-move config archive copied to germany1:
+  `/root/pilot-backups-20261215/pve2-pre-move-20261215.tgz`.
+
+Still pending before/after move:
+
+- Confirm at Site B: DHCP lease, default route/DNS, `tailscaled` online,
+  Headscale route `10.0.2.0/24` Serving, PDM remote `pve2` online.
+- Create a persistent `terraform` API token on `pve2` and add a GitHub
+  secret/CI job for `terraform/sites/site-b` (the test token was temporary
+  and deleted).
+- Register `pbs-primary` storage on `pve2` and define backup job once guests
+  exist.
+- Optional: enable `tailscale set --accept-routes` on the operator
+  workstation to reach `10.0.2.x` guests directly from the laptop.
