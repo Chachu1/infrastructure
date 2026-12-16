@@ -32,6 +32,7 @@ The nodes stay **standalone**: no corosync cluster, no Ceph, no shared storage.
 | `headscale-ui` | Headplane VM 287 on germany1 (Limited Mode, Docker) | `10.0.0.87` | `100.64.0.5` | `tag:ui` |
 | `ryzen-mint` | Operator workstation | home LAN | `100.64.0.4` | user `mhlab` (untagged) |
 | `pve1` | PVE host at home | `192.168.1.149` (`vmbr0`) | `100.64.0.2` | `tag:pve` |
+| `pve2` | PVE host at Site B | Site B DHCP `192.168.1.232` (`vmbr0`); guest bridge `10.0.2.1` (`vmbr1`) | `100.64.0.8` | `tag:pve` |
 
 Existing paths still in place during the pilot:
 
@@ -69,6 +70,9 @@ Grants (deny-by-default):
   `mhlab@` -> `tag:ui` tcp/3000
 - `tag:pdm` -> `tag:pve` tcp/22, tcp/8006
 - `tag:pve` -> `tag:pve` tcp/22, tcp/8006; `tag:pve` -> `tag:pdm` tcp/8443
+- inter-site guest subnets `10.0.{0,1,2}.0/24` mesh: tcp/22, 8006, 8007, 5432
+  (both directions between each site pair); `10.0.0.0/24` -> `tag:pve`
+  tcp/22, 8006. Temporary `tcp:5201` iperf grant was removed after the test.
 
 Back up `/etc/headscale` and `/var/lib/headscale` before upgrades.
 
@@ -89,10 +93,11 @@ headscale.mhlab.me:10.0.0.10` (gateway Caddy), avoiding the public-IP hairpin.
   `https://100.64.0.3:8443` over the tailnet only (no public Caddy vhost).
   Initial login is `root@pam` with the VM root password; the bootstrap
   password was rotated by the owner on 2026-12-11 and the on-VM copy deleted.
-- Remotes: `germany1` (`100.64.0.1`, self-signed cert pinned by fingerprint)
-  and `pve1` (public Let's Encrypt cert for `pve1.mhlab.me`; the PDM VM
-  resolves that name to `100.64.0.2` via `/etc/hosts` and no fingerprint is
-  pinned, so rotations are handled by the system trust store).
+- Remotes: `germany1` (`100.64.0.1`, self-signed cert pinned by fingerprint),
+  `pve1` (public Let's Encrypt cert for `pve1.mhlab.me`; the PDM VM resolves
+  that name to `100.64.0.2` via `/etc/hosts` and no fingerprint is pinned, so
+  rotations are handled by the system trust store), and `pve2` (`100.64.0.8`,
+  self-signed cert pinned by fingerprint; reachable after the Site B move).
 - Each PVE node has a dedicated `pdm-svc@pve!pdm` API token (Administrator
   role at `/` for the pilot). Token secrets live in PDM's
   `/etc/proxmox-datacenter-manager/remotes.shadow` — never commit them.
@@ -102,7 +107,9 @@ headscale.mhlab.me:10.0.0.10` (gateway Caddy), avoiding the public-IP hairpin.
 ## Verification performed
 
 - `https://headscale.mhlab.me/health` passes through Caddy.
-- All three tailnet nodes online; PDM lists both remotes online and their guests.
+- All tailnet nodes online; PDM has `germany1`, `pve1` and `pve2` remotes
+  configured and their guests. `pve2` API is reachable from the PDM VM
+  (`https://100.64.0.8:8006` HTTP 200) after the Site B move.
 - Direct paths: germany1 <-> pdm ~1 ms (same host), germany1 <-> pve1 direct
   at the existing internet RTT (~108 ms).
 - Public SSH to germany1 is blocked at the Hetzner firewall (verified
@@ -125,6 +132,15 @@ headscale.mhlab.me:10.0.0.10` (gateway Caddy), avoiding the public-IP hairpin.
   ping, tcp/8006 and tcp/5432; germany runner and gateway-LXC guests →
   home guest ping/tcp22. Guest→peer *tailnet* IP remains asymmetric on
   germany1 — use subnet/LAN IPs from guests.
+- Site B moved and verified (2026-12-16): `pve2` DHCP lease at Site B is
+  `192.168.1.232/24`; tailnet `100.64.0.8` online; route `10.0.2.0/24`
+  Serving; services restored after move; PDM HTTP 200.
+- Site-to-site throughput (5s single-stream iperf3, temporary tcp/5201
+  grant removed afterwards): Home `pve1` ↔ Site B `pve2` **direct** at
+  ~7–8 ms, ~89 Mbps `pve1 -> pve2` and ~49 Mbps `pve2 -> pve1`;
+  Germany `germany1` ↔ Site B `pve2` **relayed via public Tailscale DERP
+  (`dbi`/`nue`)**, ~138 ms, ~20–24 Mbps both ways. Germany is not on the
+  Home↔Site B data path.
 
 ## Remaining work
 
@@ -146,8 +162,9 @@ headscale.mhlab.me:10.0.0.10` (gateway Caddy), avoiding the public-IP hairpin.
    UniFi return route vs SNAT if ever needed). Repeat the same pattern per
    new site (unique /24 per site, advertise + approve + accept + grants) —
    see `docs/multi-site-repo-plan.md`. The `pve2` node at Site B
-   (`10.0.2.0/24`) is on the tailnet with its route serving and mesh grants
-   added; its Terraform root lives under `terraform/sites/site-b/`.
+   (`10.0.2.0/24`) moved 2026-12-16: DHCP at Site B, tailnet route serving,
+   mesh grants in place; its Terraform root lives under
+   `terraform/sites/site-b/` (persistent token/CI still pending).
 3. Remove the public `proxmox.mhlab.me` Caddy/DNS route after a soak period,
    then retire the UniFi tunnel route.
 4. Repo: move Terraform state off the runner-local file to a locked remote
@@ -166,7 +183,8 @@ headscale.mhlab.me:10.0.0.10` (gateway Caddy), avoiding the public-IP hairpin.
 Additive pilot — nothing above removes the existing UniFi tunnel.
 
 - Stop/destroy VMs 284/285 (PDM/Headscale) on germany1.
-- On both PVE hosts: `tailscale down` / remove the tailscale apt source.
+- On all PVE hosts (`germany1`, `pve1`, `pve2`): `tailscale down` / remove
+  the tailscale apt source.
 - Remove the `:3478` DNAT on germany1 (`iptables-save` again), remove the
   Caddy `headscale.mhlab.me` block and the DNS-only record, delete the
   `pdm-svc` tokens/users on the PVE nodes, and adjust the Hetzner firewall

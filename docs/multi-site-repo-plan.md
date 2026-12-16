@@ -5,8 +5,9 @@ Status: approved 2026-12-13. Decisions locked:
 - **Hybrid per-site Terraform roots** (Option B): germany1 keeps its existing
   root/state; each remote site gets its own small root + state file, sharing
   the `terraform/modules/guest-lxc` (and later `guest-vm`) modules.
-- **`pve2` moves to Site B soon.** It was brought up at home first for setup;
-  only the connection endpoint changes when it moves.
+- **`pve2` is deployed at Site B** (moved 2026-12-16). It was brought up at
+  home first for setup; its tailnet identity (`100.64.0.8`) and advertised
+  capacity (`10.0.2.0/24`) stayed unchanged.
 - **Existing personal guests on `pve1` stay manual** — not imported, not
   managed by this repo. Only new `vmbr1` guests are code-managed.
 - **Blanket inter-site mesh grants** on service ports (tcp/22, 8006, 8007,
@@ -20,13 +21,13 @@ and losing the single state file loses everything. Per-site roots isolate
 failures, apply fast, and each site can be offline without affecting others.
 The cost is a little more structure (shared modules keep code DRY).
 
-## Discovery snapshot (2026-12-13)
+## Discovery snapshot (updated 2026-12-16)
 
 | Node | PVE | CPU/RAM | Storage | Guest bridge | Tailnet | Notes |
 |---|---|---|---|---|---|---|
 | germany1 | 9.2.10 | 12T / 62 GiB | `lvmthin` (~6.9 TiB free) | `vmbr1` 10.0.0.1/24 | 100.64.0.1 | TF-managed; gateway LXC fronts guests |
 | pve1 (home) | 9.2.20 | 4T / 62 GiB | `local-lvm` | `vmbr1` 10.0.1.1/24 | 100.64.0.2 | Personal LAN guests stay manual |
-| pve2 (Site B) | 9.3.1 | 4T / 7.6 GiB | `local-lvm` (fresh) | `vmbr1` 10.0.2.1/24 | 100.64.0.8 | Empty; `vmbr0` is DHCP (at home currently 192.168.1.96), ready for Site B |
+| pve2 (Site B) | 9.3.1 | 4T / 7.6 GiB | `local-lvm` (fresh) | `vmbr1` 10.0.2.1/24 | 100.64.0.8 | At Site B; `vmbr0` DHCP currently 192.168.1.232/24 (same private range as home, unadvertised) |
 
 All nodes: NTP synced, standalone (no corosync/Ceph), Headscale clients with
 `tag:pve`, guest subnets advertised + approved.
@@ -90,23 +91,38 @@ docs/multi-site-pdm-headscale-pilot.md        # pilot runbook (live state)
   adoption per guest (only with maintenance windows); PDM remains the
   migration tool between these independently managed nodes.
 
-## pve2 move readiness (2026-12-15)
+## pve2 move — completed (2026-12-16)
 
 Done:
 
-- `pve2` `vmbr0` switched from static `192.168.1.160/24` to DHCP; verified it
-  leases at home, auto-configures route/DNS, and Tailscale reconnects with the
-  same tailnet IP `100.64.0.8` and route `10.0.2.0/24`.
-- Persistent SSH allowlist now allows RFC1918 sources on `vmbr0`, plus
+- `pve2` `vmbr0` switched from static `192.168.1.160/24` to DHCP; at Site B
+  it received `192.168.1.232/24`, with default route and DNS from DHCP.
+  Tailscale retained the same tailnet IP `100.64.0.8` and advertised route
+  `10.0.2.0/24`; Headscale still shows the route Serving.
+- After the move, `pve-cluster`, `pvedaemon`, `pveproxy`, `pve-guests`,
+  `pve-firewall` and `tailscaled` all came up; PDM reaches
+  `https://100.64.0.8:8006` (HTTP 200).
+- Persistent SSH allowlist allows RFC1918 sources on `vmbr0`, plus
   `100.64.0.0/10` and loopback; other public TCP/22 is dropped. No Site B LAN
   subnet needs to be known in advance.
 - Pre-move config archive copied to germany1:
   `/root/pilot-backups-20261215/pve2-pre-move-20261215.tgz`.
 
-Still pending before/after move:
+Measured site-to-site paths (5-second single-stream iperf3, temporary
+Headscale tcp/5201 grant added for the test and removed afterwards):
 
-- Confirm at Site B: DHCP lease, default route/DNS, `tailscaled` online,
-  Headscale route `10.0.2.0/24` Serving, PDM remote `pve2` online.
+- **Home (`pve1`) ↔ Site B (`pve2`):** direct peer-to-peer, ~7–8 ms;
+  ~89 Mbps `pve1 -> pve2` and ~49 Mbps `pve2 -> pve1`. Germany is not in the
+  data path (Headscale only coordinates).
+- **Germany (`germany1`) ↔ Site B (`pve2`):** not direct; relayed via public
+  Tailscale DERP (`dbi`/`nue`), ~138 ms; ~20–24 Mbps both ways. It is not
+  using the embedded Germany DERP.
+
+Notes / remaining for Site B:
+
+- Site B’s LAN is also `192.168.1.0/24` (same private range as home), but it
+  is not advertised over the tailnet; only `10.0.2.0/24` is. Do not advertise
+  the site LAN without renumbering.
 - Create a persistent `terraform` API token on `pve2` and add a GitHub
   secret/CI job for `terraform/sites/site-b` (the test token was temporary
   and deleted).

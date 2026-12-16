@@ -1,8 +1,8 @@
 # Site B (pve2) — per-site Terraform root (Option B: one state per site).
 # State lives on the CI runner alongside the germany1 state until the
 # backend move (see docs/multi-site-repo-plan.md).
-# LAN IP while the node is still at home; switch TF_VAR_proxmox_url to the
-# tailnet endpoint (https://100.64.0.8:8006) once the node moves to Site B.
+# Node is at Site B; use the tailnet endpoint https://100.64.0.8:8006
+# (the node's LAN address is DHCP and not reachable from CI).
 
 terraform {
   backend "local" {

@@ -1,6 +1,6 @@
-# Site B (pve2) locals. The node was deployed manually at home first
-# (10.0.2.0/24 guest bridge, tailnet 100.64.0.8); it moves to Site B once
-# the setup is proven — only the connection endpoint changes.
+# Site B (pve2) locals. Deployed at Site B 2026-12-16; guest bridge
+# 10.0.2.0/24, tailnet 100.64.0.8. vmbr0 is DHCP on the Site B LAN (not
+# advertised; only the guest subnet is routed).
 #
 # Existing personal/manual guests on a node are NOT adopted here unless
 # explicitly imported; this root manages only services listed below.

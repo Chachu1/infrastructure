@@ -1,5 +1,5 @@
 variable "proxmox_url" {
-  description = "Proxmox API endpoint for pve2, e.g. https://100.64.0.8:8006"
+  description = "Proxmox API endpoint for pve2 at Site B, e.g. https://100.64.0.8:8006"
   type        = string
 }
 

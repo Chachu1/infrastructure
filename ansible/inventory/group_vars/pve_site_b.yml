@@ -1,7 +1,7 @@
 ---
 # pve2 (Site B) PVE host tailnet identity + guest bridge.
-# The node was first brought up at home (LAN 192.168.1.160) for setup; it
-# moves to Site B shortly — only the inventory connection address changes.
+# Deployed at Site B 2026-12-16. vmbr0 is DHCP (site LAN is not advertised);
+# tailnet identity 100.64.0.8 and guest subnet 10.0.2.0/24 are unchanged.
 tailscale_hostname: "pve2"
 tailscale_tags:
   - "tag:pve"
