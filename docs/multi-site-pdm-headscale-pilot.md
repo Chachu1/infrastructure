@@ -1,6 +1,6 @@
 # Multi-site Proxmox Pilot — PDM + Headscale (Germany + Home)
 
-Status: pilot deployed 2026-12-11 for `germany1` (Hetzner) and `pve1` (home)
+Status: pilot deployed 2026-12-11 for `germany1` (Hetzner) and `pve1` (site-a)
 only. The remaining NAT sites are added later using this same pattern.
 The nodes stay **standalone**: no corosync cluster, no Ceph, no shared storage.
 
@@ -31,7 +31,7 @@ The nodes stay **standalone**: no corosync cluster, no Ceph, no shared storage.
 | `pbs-primary` | PBS VM 286 on germany1, UI `:8007`, datastore `/srv/pbs-primary` (500 GiB) | `10.0.0.86` | — (not yet on tailnet) | — |
 | `headscale-ui` | Headplane VM 287 on germany1 (Limited Mode, Docker) | `10.0.0.87` | `100.64.0.5` | `tag:ui` |
 | `ryzen-mint` | Operator workstation | home LAN | `100.64.0.4` | user `mhlab` (untagged) |
-| `pve1` | PVE host at home | `192.168.1.149` (`vmbr0`) | `100.64.0.2` | `tag:pve` |
+| `pve1` | PVE host (site-a) | `192.168.1.149` (`vmbr0`) | `100.64.0.2` | `tag:pve` |
 | `pve2` | PVE host at Site B | Site B DHCP `192.168.1.232` (`vmbr0`); guest bridge `10.0.2.1` (`vmbr1`) | `100.64.0.8` | `tag:pve` |
 
 Existing paths still in place during the pilot:
@@ -125,13 +125,13 @@ headscale.mhlab.me:10.0.0.10` (gateway Caddy), avoiding the public-IP hairpin.
   migration remains untested by design.
 - PBS primary datastore created and registered active as storage
   `pbs-primary` on germany1 (no backup jobs defined yet).
-- Home subnet routing PASSED (2026-12-13): `pve1` guest bridge
+- Site A subnet routing PASSED (2026-12-13): `pve1` guest bridge
   `vmbr1` `10.0.1.1/24` created, advertised and approved; cross-subnet
   grants both ways (tcp/22, 8006, 8007, 5432). Verified with a throwaway
-  guest on `vmbr1` (destroyed afterwards): home guest → germany host/runner
+  guest on `vmbr1` (destroyed afterwards): site-a guest → germany host/runner
   ping, tcp/8006 and tcp/5432; germany runner and gateway-LXC guests →
-  home guest ping/tcp22. Guest→peer *tailnet* IP remains asymmetric on
-  germany1 — use subnet/LAN IPs from guests.
+  site-a guest ping/tcp22. The CI runner → `pve1` tailnet route
+  (`https://100.64.0.2:8006` and SSH) was also verified working on 2026-12-16.
 - Site B moved and verified (2026-12-16): `pve2` DHCP lease at Site B is
   `192.168.1.232/24`; tailnet `100.64.0.8` online; route `10.0.2.0/24`
   Serving; services restored after move; PDM HTTP 200.
@@ -149,22 +149,21 @@ headscale.mhlab.me:10.0.0.10` (gateway Caddy), avoiding the public-IP hairpin.
    then home over the tailnet once PBS joins the tailnet or the Germany
    subnet is advertised), a secondary PBS at a reliable site, and restore
    tests. Keep pgBackRest for PostgreSQL consistency.
-2. Subnet routing (germany <-> home done 2026-12-13): both hosts advertise
+2. Subnet routing (germany <-> site-a done 2026-12-13): both hosts advertise
    their guest subnets (`10.0.0.0/24`, `10.0.1.0/24`), approve them, and
    accept routes; cross-subnet grants cover tcp/22, 8006, 8007, 5432.
    The CI runner's default gateway was fixed to the gateway LXC
-   (`10.0.0.10`) so CI reaches pve1 via its LAN IP through the UniFi tunnel;
-   guest-originated traffic to a peer's *tailnet* IP still hits a
-   policy-routing asymmetry on germany1 and is not relied upon (use
-   subnet/LAN IPs). Still pending: the gateway-LXC return-path/no-masquerade
-   fix for `100.64.0.0/10`, workstation `--accept-routes` for direct guest
-   access, and the separate home-LAN decision (advertise nothing by default;
-   UniFi return route vs SNAT if ever needed). Repeat the same pattern per
-   new site (unique /24 per site, advertise + approve + accept + grants) —
-   see `docs/multi-site-repo-plan.md`. The `pve2` node at Site B
-   (`10.0.2.0/24`) moved 2026-12-16: DHCP at Site B, tailnet route serving,
-   mesh grants in place; its Terraform root lives under
-   `terraform/sites/site-b/` (persistent token/CI still pending).
+   (`10.0.0.10`), and on 2026-12-16 the runner → `pve1` tailnet path
+   (`https://100.64.0.2:8006` and SSH) was verified working, so site-a
+   inventory and Terraform use the tailnet IP. Still pending: the gateway-LXC
+   return-path/no-masquerade fix for `100.64.0.0/10` for arbitrary guests,
+   workstation `--accept-routes` for direct guest access, and the separate
+   home-LAN decision (advertise nothing by default; UniFi return route vs
+   SNAT if ever needed). Repeat the same pattern per new site (unique /24 per
+   site, advertise + approve + accept + grants) — see
+   `docs/multi-site-repo-plan.md`. Both sites now have path-filtered CI
+   Terraform jobs, persistent `terraform@pve!terraform` tokens and per-site
+   inventory fragments (`terraform/sites/site-a/`, `terraform/sites/site-b/`).
 3. Remove the public `proxmox.mhlab.me` Caddy/DNS route after a soak period,
    then retire the UniFi tunnel route.
 4. Repo: move Terraform state off the runner-local file to a locked remote

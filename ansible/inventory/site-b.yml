@@ -1,0 +1,5 @@
+proxy_nodes:
+  hosts:
+    proxy-b:
+      ansible_host: 10.0.2.10
+      ansible_user: root

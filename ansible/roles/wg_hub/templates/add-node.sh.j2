@@ -62,7 +62,21 @@ flock -n 9 || die "another add-node/remove-node run is in progress"
 
 FRAGMENT="$PEERS_DIR/$NAME.conf"
 if [[ -e "$FRAGMENT" ]]; then
-    die "peer '$NAME' already exists ($FRAGMENT); run remove-node.sh $NAME first"
+    if [[ -n "$PUBLIC_KEY" ]]; then
+        [[ "$PUBLIC_KEY" =~ ^[A-Za-z0-9+/]{43}=$ ]] \
+            || die "PUBLIC_KEY is not a WireGuard public key (44 base64 chars ending in '=')"
+        if ! grep -qF -- "PublicKey = $PUBLIC_KEY" "$FRAGMENT"; then
+            die "peer '$NAME' already exists with a different public key; run remove-node.sh $NAME first"
+        fi
+    fi
+    EXISTING_IP="$(
+        sed -n 's/^[[:space:]]*AllowedIPs[[:space:]]*=[[:space:]]*//p' "$FRAGMENT" \
+            | tr ',' '\n' \
+            | sed -n 's/^[[:space:]]*\(10\.10\.0\.[0-9]\{1,3\}\)\/32[[:space:]]*$/\1/p' \
+            | head -n 1
+    )"
+    echo "Peer '$NAME' already exists: ${EXISTING_IP:-unknown}/32; no change."
+    exit 0
 fi
 
 if [[ -n "$PUBLIC_KEY" ]]; then

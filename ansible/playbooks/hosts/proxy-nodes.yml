@@ -1,0 +1,73 @@
+---
+# proxy-nodes - configure dedicated WireGuard/SOCKS5 proxy node LXCs.
+# Run standalone after wg-hub and proxy-orchestrator:
+#   ansible-playbook playbooks/hosts/proxy-nodes.yml
+
+- name: Bootstrap proxy nodes
+  hosts: proxy_nodes
+  gather_facts: false
+  tasks:
+    - name: Wait for SSH
+      wait_for_connection:
+        timeout: 60
+
+    - name: Install Python
+      raw: which python3 || (apt-get update -qq || true; apt-get install -y -qq python3)
+      changed_when: false
+
+    - name: Gather facts
+      setup:
+
+- name: Configure proxy nodes
+  hosts: proxy_nodes
+  become: true
+  roles:
+    - proxy_node
+  post_tasks:
+    - name: Apply pending unit, WireGuard, dante and agent changes
+      meta: flush_handlers
+
+    - name: Read the node WireGuard state
+      command: wg show wg0
+      register: proxy_node_wg_show
+      changed_when: false
+
+    - name: Read the node WireGuard address
+      command: ip -4 addr show wg0
+      register: proxy_node_wg_addr
+      changed_when: false
+
+    - name: Check dante and the node agent are active
+      command: systemctl is-active --quiet {{ item }}
+      loop:
+        - danted
+        - proxy-node-agent
+      changed_when: false
+
+    - name: Inspect node listening sockets
+      command: ss -ltnp
+      register: proxy_node_sockets
+      changed_when: false
+
+    - name: Verify orchestrator health over the WireGuard tunnel
+      uri:
+        url: "{{ proxy_node_orchestrator_url }}/health"
+        status_code: 200
+        timeout: 5
+      register: proxy_node_orchestrator_health
+      retries: 10
+      delay: 3
+      until: proxy_node_orchestrator_health.status == 200
+
+    - name: Assert the node is configured as planned
+      assert:
+        that:
+          - "'interface: wg0' in proxy_node_wg_show.stdout"
+          - "('inet ' ~ proxy_node_wg_ip ~ '/32') in proxy_node_wg_addr.stdout"
+          - "':1080' in proxy_node_sockets.stdout"
+        fail_msg: |
+          Proxy node is not in the expected state.
+          wg show: {{ proxy_node_wg_show.stdout }}
+          wg0 address: {{ proxy_node_wg_addr.stdout }}
+          sockets: {{ proxy_node_sockets.stdout }}
+        quiet: true

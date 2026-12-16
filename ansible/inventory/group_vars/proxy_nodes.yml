@@ -1,0 +1,5 @@
+---
+# Proxy node fleet defaults (node-specific tags live in host_vars).
+proxy_node_orchestrator_url: "http://10.0.0.80:8080"
+proxy_node_max_slots: 1
+proxy_node_weight: 1.0

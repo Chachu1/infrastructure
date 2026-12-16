@@ -1,0 +1,46 @@
+---
+# proxy_node - dedicated WireGuard SOCKS5 proxy node LXC.
+# Manages the node's WireGuard client, dante-server, and the Python node agent.
+
+proxy_node_id: "{{ inventory_hostname }}"
+proxy_node_wg_interface: wg0
+proxy_node_wg_config_dir: /etc/wireguard
+proxy_node_wg_config: "{{ proxy_node_wg_config_dir }}/{{ proxy_node_wg_interface }}.conf"
+proxy_node_wg_key_file: "{{ proxy_node_wg_config_dir }}/{{ proxy_node_wg_interface }}.key"
+proxy_node_wg_endpoint: "wg.mhlab.me:51821"
+proxy_node_wg_allowed_ips: "10.0.0.0/24,10.10.0.0/24"
+proxy_node_hub_peers_dir: /etc/wireguard/peers.d
+proxy_node_hub_public_key_file: /etc/wireguard/hub-public.key
+
+proxy_node_orchestrator_url: "http://10.0.0.80:8080"
+proxy_node_tags: []
+proxy_node_max_slots: 1
+proxy_node_weight: 1.0
+proxy_node_version: "0.1.0"
+
+proxy_node_wg_listen_port: 1080
+proxy_node_socks_allowed_subnet: "10.0.0.0/24"
+
+proxy_node_app_name: proxy-node-agent
+proxy_node_app_dir: /opt/proxy-node-agent
+proxy_node_env_dir: /etc/proxy-node-agent
+proxy_node_env_file: "{{ proxy_node_env_dir }}/env"
+proxy_node_source: "{{ role_path }}/../../../services/proxy-node-agent"
+
+# Debian 13 (trixie) no longer ships dante-server in main. Install the pinned
+# Debian pool package (dependencies resolve from trixie) with a checksum.
+proxy_node_dante_version: "1.4.4+dfsg2-1+b1"
+proxy_node_dante_package_url: >-
+  https://deb.debian.org/debian/pool/main/d/dante/dante-server_1.4.4+dfsg2-1+b1_amd64.deb
+proxy_node_dante_package_sha256: "cba26758e81da9e3771b16e7df571f7d40aa82ed973196a8ed14680f35baea77"
+proxy_node_dante_package_dir: /var/cache/proxy-node-agent
+proxy_node_dante_package_path: >-
+  {{ proxy_node_dante_package_dir }}/dante-server_{{ proxy_node_dante_version }}_amd64.deb
+
+proxy_node_packages:
+  - wireguard
+  - wireguard-tools
+  - curl
+  - ca-certificates
+  - iproute2
+  - nftables

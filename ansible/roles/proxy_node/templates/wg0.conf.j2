@@ -1,0 +1,11 @@
+# Managed by Ansible (proxy_node role). Do not edit on the node.
+# Node private key stays on this node at {{ proxy_node_wg_key_file }} (mode 0600).
+[Interface]
+Address = {{ proxy_node_wg_ip }}/32
+PrivateKey = {{ proxy_node_wg_private_key }}
+
+[Peer]
+PublicKey = {{ proxy_node_hub_public_key }}
+Endpoint = {{ proxy_node_wg_endpoint }}
+AllowedIPs = {{ proxy_node_wg_allowed_ips }}
+PersistentKeepalive = 25
