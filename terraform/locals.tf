@@ -263,6 +263,45 @@ locals {
       internal_dns = "pvl-verifier"
     }
 
+    # ── Proxy orchestrator stack (PRD proxy-orchestrator) ─────────────────
+    # Private WireGuard hub. The Proxmox host DNATs UDP 51821 to this LXC and
+    # routes 10.10.0.0/24 via it (see ansible/roles/proxmox_host).
+    #
+    # `proxmox_virtual_environment_container.app` does not set `unprivileged`,
+    # and the bpg/proxmox provider defaults it to `false`, so app LXCs are
+    # privileged and can use kernel WireGuard (/dev/net/tun + CAP_NET_ADMIN)
+    # exactly like the gateway LXC.
+    wg-hub = {
+      vm_id        = 281
+      cores        = 1
+      memory       = 512
+      disk         = 4
+      ip           = "10.0.0.5/24"
+      internal_dns = "wg-hub"
+    }
+
+    # Control plane only: leases/reports/heartbeats, private bind on :8080.
+    # Ubuntu 24.04 gives the service Python 3.12 (repo standard).
+    proxy-orchestrator = {
+      vm_id        = 282
+      cores        = 1
+      memory       = 1024
+      disk         = 8
+      ip           = "10.0.0.80/24"
+      distro       = "ubuntu"
+      internal_dns = "proxy-orchestrator"
+    }
+
+    # Shared FlareSolverr; Chromium egresses through a leased proxy node.
+    flaresolverr = {
+      vm_id        = 283
+      cores        = 2
+      memory       = 2048
+      disk         = 10
+      ip           = "10.0.0.81/24"
+      internal_dns = "flaresolverr"
+    }
+
     # ── Multi-site management pilot (PDM + Headscale) ─────────────────────
     # Standalone-node model: no corosync cluster, no Ceph. PDM and Headscale
     # run as separate VMs on germany1 and are reached over the tailnet /

@@ -1,0 +1,43 @@
+#!/usr/sbin/nft -f
+# Managed by Ansible - proxy-orchestrator LXC.
+#
+# This container runs only the orchestrator, so the ruleset is dedicated and
+# default-deny inbound. Port {{ app_port }} is reachable only from the app
+# fleet and the WireGuard node subnet; nothing here is public.
+
+flush ruleset
+
+table inet filter {
+    chain input {
+        type filter hook input priority 0; policy drop;
+
+        # Loopback and replies to outbound connections (probe, DNS, apt).
+        iif "lo" accept
+        ct state established,related accept
+
+        # ICMP diagnostics.
+        ip protocol icmp accept
+        ip6 nexthdr ipv6-icmp accept
+
+        # SSH from the app fleet only.
+{% for cidr in app_ssh_allowed_cidrs %}
+        ip saddr {{ cidr }} tcp dport 22 accept
+{% endfor %}
+
+        # Orchestrator API: app fleet + WireGuard nodes (source IPs preserved).
+{% for cidr in app_api_allowed_cidrs %}
+        ip saddr {{ cidr }} tcp dport {{ app_port }} accept
+{% endfor %}
+
+        # Everything else (including any public 8080) is dropped.
+        counter drop
+    }
+
+    chain forward {
+        type filter hook forward priority 0; policy drop;
+    }
+
+    chain output {
+        type filter hook output priority 0; policy accept;
+    }
+}

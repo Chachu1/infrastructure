@@ -8,3 +8,13 @@ output "guests" {
     }
   }
 }
+
+output "proxy_nodes" {
+  description = "Proxy node hosts for the Ansible inventory fragment"
+  value = {
+    for name, svc in local.services : name => {
+      ansible_host = split("/", svc.ip)[0]
+      ansible_user = "root"
+    } if try(svc.role, "") == "proxy_node"
+  }
+}

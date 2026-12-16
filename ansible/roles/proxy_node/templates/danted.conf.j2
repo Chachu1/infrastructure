@@ -1,0 +1,23 @@
+# Managed by Ansible (proxy_node role). Do not edit on the node.
+#
+# Bind only to the WireGuard address; only the app fleet subnet is allowed
+# to use the SOCKS5 listener. The hub nftables policy is the outer allowlist.
+logoutput: stderr
+internal: {{ proxy_node_wg_ip }} port = {{ proxy_node_wg_listen_port }}
+external: eth0
+clientmethod: none
+socksmethod: none
+user.privileged: root
+user.unprivileged: nobody
+
+client pass {
+    from: {{ proxy_node_socks_allowed_subnet }} to: 0.0.0.0/0
+    log: connect error
+}
+
+socks pass {
+    from: {{ proxy_node_socks_allowed_subnet }} to: 0.0.0.0/0
+    command: connect
+    socksmethod: none
+    log: connect error
+}

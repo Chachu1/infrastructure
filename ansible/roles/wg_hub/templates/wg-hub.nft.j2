@@ -1,0 +1,59 @@
+#!/usr/sbin/nft -f
+# Managed by Ansible (wg_hub role).
+#
+# Loaded by wg-quick@wg0 PostUp and by the role's reload handler. It is also
+# safe to load from /etc/nftables.conf: the leading add+delete makes the file
+# idempotent instead of appending duplicate rules.
+#
+# Policy: only UDP {{ wg_hub_listen_port }} is reachable from the internet.
+# The hub forwards between wg0 and eth0 without NAT, so node source addresses
+# are preserved.
+
+table inet wg_hub
+delete table inet wg_hub
+
+table inet wg_hub {
+    chain input {
+        type filter hook input priority 0; policy drop;
+
+        iif "lo" accept
+        ct state established,related accept
+
+        # Public WireGuard endpoint (DNATed by the Proxmox host).
+        udp dport {{ wg_hub_listen_port }} accept
+
+        # Management: SSH from the internal LXC bridge only.
+        ip saddr {{ wg_hub_private_subnet }} tcp dport {{ wg_hub_ssh_port }} accept
+
+        ip protocol icmp accept
+
+        # Everything else (HTTP, SOCKS, orchestrator ports, ...) is dropped.
+    }
+
+    chain forward {
+        type filter hook forward priority 0; policy drop;
+
+        ct state established,related accept
+        ip protocol icmp accept
+
+        # Nodes -> orchestrator control plane. Node auth is WireGuard identity
+        # (the orchestrator checks the source address against the registered
+        # wg_ip), so only 10.0.0.80/8080 is reachable.
+        iifname "wg0" oifname "eth0" ip saddr {{ wg_hub_wg_subnet }} ip daddr {{ wg_hub_orchestrator_ip }} tcp dport {{ wg_hub_orchestrator_port }} accept
+
+        # App fleet -> node SOCKS listeners. 10.0.0.81 (FlareSolverr) is
+        # inside this subnet, so it is covered here too.
+        iifname "eth0" oifname "wg0" ip saddr {{ wg_hub_private_subnet }} ip daddr {{ wg_hub_wg_subnet }} tcp dport {{ wg_hub_node_socks_port }} accept
+
+        # Phase 0 / management: SSH from the app fleet to nodes over the tunnel.
+        # Remove this rule once nodes are reachable another way.
+        iifname "eth0" oifname "wg0" ip saddr {{ wg_hub_private_subnet }} ip daddr {{ wg_hub_wg_subnet }} tcp dport {{ wg_hub_ssh_port }} accept
+
+        # Everything else (node -> internet, node -> other nodes, app fleet ->
+        # node services other than 1080/22) is dropped.
+    }
+
+    chain output {
+        type filter hook output priority 0; policy accept;
+    }
+}

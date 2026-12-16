@@ -1,0 +1,21 @@
+[Unit]
+Description=Proxy node orchestrator (private control plane)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ app_user }}
+Group={{ app_group }}
+WorkingDirectory={{ app_current }}
+EnvironmentFile=/etc/{{ app_name }}/env
+ExecStart={{ app_venv }}/bin/uvicorn {{ app_entrypoint }} --host {{ app_bind }} --port {{ app_port }}
+Restart=always
+RestartSec=3
+TimeoutStopSec=15
+KillSignal=SIGTERM
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

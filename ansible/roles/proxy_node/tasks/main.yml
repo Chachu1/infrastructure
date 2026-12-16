@@ -1,0 +1,261 @@
+---
+# proxy_node - WireGuard client + danted SOCKS5 listener + Python node agent.
+
+- name: Install WireGuard and base packages
+  apt:
+    name: "{{ proxy_node_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create WireGuard config directory
+  file:
+    path: "{{ proxy_node_wg_config_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+# The node private key is generated on the node exactly once. Only the public
+# key is sent to the hub; the hub never stores the node private key.
+- name: Check for the node WireGuard private key
+  stat:
+    path: "{{ proxy_node_wg_key_file }}"
+  register: proxy_node_wg_key_stat
+
+- name: Generate the node WireGuard private key
+  command: wg genkey
+  register: proxy_node_wg_genkey
+  when: not proxy_node_wg_key_stat.stat.exists
+  changed_when: true
+  no_log: true
+
+- name: Store the node WireGuard private key
+  copy:
+    dest: "{{ proxy_node_wg_key_file }}"
+    content: "{{ proxy_node_wg_genkey.stdout | trim }}\n"
+    owner: root
+    group: root
+    mode: "0600"
+  when: not proxy_node_wg_key_stat.stat.exists
+  no_log: true
+
+- name: Enforce node WireGuard private key permissions
+  file:
+    path: "{{ proxy_node_wg_key_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Read the node WireGuard private key
+  slurp:
+    src: "{{ proxy_node_wg_key_file }}"
+  register: proxy_node_wg_key_slurp
+  no_log: true
+
+- name: Set the node WireGuard private key fact
+  set_fact:
+    proxy_node_wg_private_key: "{{ proxy_node_wg_key_slurp.content | b64decode | trim }}"
+  no_log: true
+
+- name: Derive the node WireGuard public key
+  command:
+    cmd: wg pubkey
+    stdin: "{{ proxy_node_wg_private_key }}"
+  register: proxy_node_wg_pubkey
+  changed_when: false
+  no_log: true
+
+- name: Set the node WireGuard public key fact
+  set_fact:
+    proxy_node_wg_public_key: "{{ proxy_node_wg_pubkey.stdout | trim }}"
+
+- name: Check for the node peer fragment on the hub
+  stat:
+    path: "{{ proxy_node_hub_peers_dir }}/{{ proxy_node_id }}.conf"
+  delegate_to: wg-hub
+  become: true
+  register: proxy_node_hub_peer_stat
+
+- name: Register the node peer on the WireGuard hub
+  command:
+    argv:
+      - /usr/local/sbin/add-node.sh
+      - "{{ proxy_node_id }}"
+      - "{{ proxy_node_wg_public_key }}"
+  delegate_to: wg-hub
+  become: true
+  register: proxy_node_add_result
+  changed_when: true
+  when: not proxy_node_hub_peer_stat.stat.exists
+
+- name: Read the node peer fragment from the hub
+  slurp:
+    src: "{{ proxy_node_hub_peers_dir }}/{{ proxy_node_id }}.conf"
+  delegate_to: wg-hub
+  become: true
+  register: proxy_node_hub_peer_slurp
+  when: not ansible_check_mode or proxy_node_hub_peer_stat.stat.exists
+
+- name: Read the hub WireGuard public key
+  slurp:
+    src: "{{ proxy_node_hub_public_key_file }}"
+  delegate_to: wg-hub
+  become: true
+  register: proxy_node_hub_pubkey_slurp
+
+- name: Set the hub WireGuard public key fact
+  set_fact:
+    proxy_node_hub_public_key: "{{ proxy_node_hub_pubkey_slurp.content | b64decode | trim }}"
+
+- name: Extract the assigned node WireGuard address
+  set_fact:
+    proxy_node_wg_ip: >-
+      {{ (proxy_node_hub_peer_slurp.content | b64decode
+          | regex_findall('AllowedIPs\s*=\s*([0-9.]+)/32')) | first }}
+  when: proxy_node_hub_peer_slurp.content is defined
+
+- name: Assert the hub peer uses this node's public key
+  assert:
+    that:
+      - proxy_node_wg_public_key in (proxy_node_hub_peer_slurp.content | b64decode)
+    fail_msg: >-
+      wg-hub already has a peer named {{ proxy_node_id }} with a different
+      public key. Remove it with remove-node.sh {{ proxy_node_id }} first.
+    quiet: true
+  when: proxy_node_hub_peer_slurp.content is defined
+
+- name: Render the node WireGuard config
+  template:
+    src: wg0.conf.j2
+    dest: "{{ proxy_node_wg_config }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  notify: restart proxy node wireguard
+
+- name: Enable and start the node WireGuard interface
+  systemd:
+    name: "wg-quick@{{ proxy_node_wg_interface }}"
+    enabled: true
+    state: started
+
+# Debian 13 trixie removed dante-server from main. Install the pinned Debian
+# pool package with checksum verification and let apt resolve its dependencies.
+- name: Check installed dante-server version
+  command: dpkg-query -W -f='${Version}' dante-server
+  register: proxy_node_dante_version_check
+  changed_when: false
+  failed_when: false
+
+- name: Create dante package cache directory
+  file:
+    path: "{{ proxy_node_dante_package_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: (proxy_node_dante_version_check.stdout | default('')).strip() != proxy_node_dante_version
+
+- name: Download pinned dante-server package
+  get_url:
+    url: "{{ proxy_node_dante_package_url }}"
+    dest: "{{ proxy_node_dante_package_path }}"
+    checksum: "sha256:{{ proxy_node_dante_package_sha256 }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: (proxy_node_dante_version_check.stdout | default('')).strip() != proxy_node_dante_version
+
+- name: Install pinned dante-server package
+  apt:
+    deb: "{{ proxy_node_dante_package_path }}"
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+  when: (proxy_node_dante_version_check.stdout | default('')).strip() != proxy_node_dante_version
+  notify: restart dante
+
+- name: Ensure danted systemd drop-in directory exists
+  file:
+    path: /etc/systemd/system/danted.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Render danted WireGuard ordering drop-in
+  template:
+    src: danted-wg0.conf.j2
+    dest: /etc/systemd/system/danted.service.d/wg0.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart dante
+
+- name: Render dante SOCKS5 configuration
+  template:
+    src: danted.conf.j2
+    dest: /etc/danted.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart dante
+
+- name: Enable and start dante
+  systemd:
+    name: danted
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Ensure proxy node agent application directory exists
+  file:
+    path: "{{ proxy_node_app_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Copy proxy node agent source
+  copy:
+    src: "{{ proxy_node_source }}/"
+    dest: "{{ proxy_node_app_dir }}/"
+    owner: root
+    group: root
+    mode: preserve
+    directory_mode: "0755"
+  notify: restart proxy node agent
+
+- name: Ensure proxy node agent env directory exists
+  file:
+    path: "{{ proxy_node_env_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Render proxy node agent environment
+  template:
+    src: env.j2
+    dest: "{{ proxy_node_env_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  notify: restart proxy node agent
+
+- name: Render proxy node agent systemd unit
+  template:
+    src: proxy-node-agent.service.j2
+    dest: /etc/systemd/system/proxy-node-agent.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart proxy node agent
+
+- name: Enable and start proxy node agent
+  systemd:
+    name: proxy-node-agent.service
+    enabled: true
+    state: started
+    daemon_reload: true

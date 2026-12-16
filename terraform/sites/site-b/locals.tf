@@ -18,10 +18,16 @@ locals {
   template_file_id = "local:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst"
 
   services = {
-    # Example (add real services here):
-    # my-app = {
-    #   vm_id = 2001, cores = 1, memory = 1024, disk = 10
-    #   ip = "10.0.2.10/24"
-    # }
+    # Private WireGuard/SOCKS5 proxy node for the proxy-orchestrator fleet.
+    proxy-b = {
+      vm_id        = 2001
+      cores        = 1
+      memory       = 1024
+      disk         = 4
+      ip           = "10.0.2.10/24"
+      unprivileged = true
+      role         = "proxy_node"
+      description  = "WireGuard SOCKS5 proxy node (site-b)"
+    }
   }
 }

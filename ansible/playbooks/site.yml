@@ -18,6 +18,9 @@
 - import_playbook: hosts/pdm.yml
 - import_playbook: hosts/pbs-primary.yml
 - import_playbook: hosts/headscale-ui.yml
+- import_playbook: hosts/wg-hub.yml
+- import_playbook: hosts/proxy-orchestrator.yml
+- import_playbook: hosts/proxy-nodes.yml
 - import_playbook: hosts/uptime-kuma.yml
 - import_playbook: hosts/postgres.yml
 - import_playbook: hosts/categorizer.yml

@@ -1,0 +1,7 @@
+[Unit]
+After=wg-quick@{{ proxy_node_wg_interface }}.service
+Wants=wg-quick@{{ proxy_node_wg_interface }}.service
+
+[Service]
+Restart=on-failure
+RestartSec=5

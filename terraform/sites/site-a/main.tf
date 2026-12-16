@@ -1,11 +1,11 @@
-# Home (pve1) — per-site Terraform root (Option B: one state per site).
+# Site A (pve1) — per-site Terraform root (Option B: one state per site).
 # Only guests on the vmbr1 guest bridge (10.0.1.0/24) are managed here.
 # Pre-existing personal guests on the home LAN stay manual by decision
 # (2026-12-13) and are intentionally not imported.
 
 terraform {
   backend "local" {
-    path = "/home/runner/terraform-state/home.tfstate"
+    path = "/home/runner/terraform-state/site-a.tfstate"
   }
 
   required_version = ">= 1.7.0"

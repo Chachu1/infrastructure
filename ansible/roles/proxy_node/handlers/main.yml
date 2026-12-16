@@ -1,0 +1,20 @@
+---
+- name: restart proxy node wireguard
+  systemd:
+    name: "wg-quick@{{ proxy_node_wg_interface }}"
+    state: restarted
+    enabled: true
+
+- name: restart dante
+  systemd:
+    name: danted
+    state: restarted
+    enabled: true
+    daemon_reload: true
+
+- name: restart proxy node agent
+  systemd:
+    name: proxy-node-agent
+    state: restarted
+    enabled: true
+    daemon_reload: true

@@ -15,6 +15,17 @@ resource "cloudflare_record" "service" {
   allow_overwrite = true
 }
 
+# WireGuard hub endpoint for proxy nodes. DNS-only (grey cloud): the nodes
+# speak UDP/51821 directly to the Proxmox host, not through Cloudflare.
+resource "cloudflare_record" "wg_hub" {
+  zone_id         = var.cloudflare_zone_id
+  name            = "wg.mhlab.me"
+  value           = "168.119.81.167"
+  type            = "A"
+  proxied         = false
+  allow_overwrite = true
+}
+
 # App domains for services with app routing (Traefik behind Caddy)
 resource "cloudflare_record" "app_domains" {
   for_each = merge([

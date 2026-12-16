@@ -1,0 +1,20 @@
+[Unit]
+Description=Proxy node agent (orchestrator registration and heartbeat)
+After=network-online.target wg-quick@{{ proxy_node_wg_interface }}.service danted.service
+Wants=network-online.target wg-quick@{{ proxy_node_wg_interface }}.service danted.service
+
+[Service]
+Type=simple
+WorkingDirectory={{ proxy_node_app_dir }}
+EnvironmentFile={{ proxy_node_env_file }}
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 {{ proxy_node_app_dir }}/agent.py
+Restart=always
+RestartSec=5
+User=root
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

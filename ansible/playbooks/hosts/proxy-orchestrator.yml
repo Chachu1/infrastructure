@@ -1,0 +1,55 @@
+---
+# proxy-orchestrator - private control plane for the proxy node fleet.
+# FastAPI service (app:app) on 10.0.0.80:8080; no public exposure.
+# Firewall: 22 + 8080 from 10.0.0.0/24, 8080 from 10.10.0.0/24, drop the rest.
+# Run standalone: ansible-playbook playbooks/hosts/proxy-orchestrator.yml
+
+- name: Bootstrap proxy-orchestrator
+  hosts: proxy-orchestrator
+  gather_facts: false
+  tasks:
+    - name: Wait for SSH
+      wait_for_connection:
+        timeout: 60
+
+    - name: Install Python
+      raw: which python3 || (apt-get update -qq || true; apt-get install -y -qq python3)
+      changed_when: false
+
+    - name: Gather facts
+      setup:
+
+- name: Configure proxy-orchestrator
+  hosts: proxy-orchestrator
+  become: true
+  roles:
+    - proxy_orchestrator
+  post_tasks:
+    # Restart/reload handlers must run before verification, otherwise a unit or
+    # env change is only applied after the checks below.
+    - name: Apply pending unit, env and firewall changes
+      meta: flush_handlers
+
+    - name: Verify the health endpoint
+      uri:
+        url: "http://{{ app_bind }}:{{ app_port }}/health"
+        status_code: 200
+        timeout: 5
+      register: proxy_orchestrator_health
+      retries: 10
+      delay: 3
+      until: proxy_orchestrator_health.status == 200
+
+    - name: Inspect listening sockets
+      command: ss -ltnp
+      register: proxy_orchestrator_sockets
+      changed_when: false
+
+    - name: Assert the service is bound to its private address
+      assert:
+        that:
+          - "'{{ app_bind }}:{{ app_port }}' in proxy_orchestrator_sockets.stdout"
+        fail_msg: >-
+          No listener on {{ app_bind }}:{{ app_port }}.
+          {{ proxy_orchestrator_sockets.stdout }}
+        quiet: true
