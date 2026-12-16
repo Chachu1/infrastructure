@@ -26,3 +26,43 @@
   register: guest_bridge_addr
   changed_when: false
   failed_when: guest_bridge_address not in guest_bridge_addr.stdout
+
+- name: Install iptables-persistent for guest NAT persistence
+  apt:
+    name: iptables-persistent
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+
+- name: Persist IPv4 forwarding for the guest bridge
+  copy:
+    dest: /etc/sysctl.d/99-guest-bridge.conf
+    content: |
+      # Managed by Ansible (guest_bridge): route and NAT {{ guest_bridge_name }} guests.
+      net.ipv4.ip_forward = 1
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Enable IPv4 forwarding now
+  sysctl:
+    name: net.ipv4.ip_forward
+    value: "1"
+    sysctl_set: true
+    state: present
+    reload: true
+
+- name: Ensure guest bridge NAT and forwarding rules exist
+  shell: |
+    set -e
+    iptables -t nat -C POSTROUTING -s {{ guest_bridge_subnet }} -o {{ guest_bridge_uplink }} -j MASQUERADE 2>/dev/null || \
+      iptables -t nat -A POSTROUTING -s {{ guest_bridge_subnet }} -o {{ guest_bridge_uplink }} -j MASQUERADE
+    iptables -C FORWARD -s {{ guest_bridge_subnet }} -o {{ guest_bridge_uplink }} -j ACCEPT 2>/dev/null || \
+      iptables -I FORWARD 1 -s {{ guest_bridge_subnet }} -o {{ guest_bridge_uplink }} -j ACCEPT
+    iptables -C FORWARD -d {{ guest_bridge_subnet }} -i {{ guest_bridge_uplink }} -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || \
+      iptables -I FORWARD 1 -d {{ guest_bridge_subnet }} -i {{ guest_bridge_uplink }} -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+    install -d /etc/iptables
+    iptables-save > /etc/iptables/rules.v4
+  changed_when: false
