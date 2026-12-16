@@ -1,0 +1,92 @@
+---
+# wg-hub - private WireGuard hub for proxy nodes (LXC 10.0.0.5).
+# Only UDP 51821 is public; DNAT and the 10.10.0.0/24 route live in the
+# proxmox_host role. See ansible/roles/wg_hub/README.md.
+# Run standalone: ansible-playbook playbooks/hosts/wg-hub.yml
+
+- name: Bootstrap wg-hub
+  hosts: wg-hub
+  gather_facts: false
+  tasks:
+    - name: Wait for SSH
+      wait_for_connection:
+        timeout: 60
+
+    - name: Install Python
+      raw: which python3 || (apt-get update -qq || true; apt-get install -y -qq python3)
+      changed_when: false
+
+    - name: Gather facts
+      setup:
+
+- name: Configure wg-hub
+  hosts: wg-hub
+  become: true
+  roles:
+    - wg_hub
+
+- name: Verify wg-hub
+  hosts: wg-hub
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Read the WireGuard interface state
+      command: wg show
+      register: wg_hub_wg_show
+      changed_when: false
+
+    - name: Read the nftables ruleset
+      command: nft list ruleset
+      register: wg_hub_nft_ruleset
+      changed_when: false
+
+    - name: Read the hub firewall table
+      command: nft list table inet wg_hub
+      register: wg_hub_nft_table
+      changed_when: false
+
+    - name: Read the wg0 address
+      command: ip -4 addr show wg0
+      register: wg_hub_wg0_addr
+      changed_when: false
+
+    - name: Read the routing table
+      command: ip route
+      register: wg_hub_routes
+      changed_when: false
+
+    - name: Assert the hub is configured as planned
+      assert:
+        that:
+          - "'interface: wg0' in wg_hub_wg_show.stdout"
+          - "'listening port 51821' in wg_hub_wg_show.stdout"
+          - "'inet 10.10.0.1/24' in wg_hub_wg0_addr.stdout"
+          - "'table inet wg_hub' in wg_hub_nft_ruleset.stdout"
+          - "'udp dport 51821' in wg_hub_nft_table.stdout"
+          - "'10.10.0.0/24 dev wg0' in wg_hub_routes.stdout"
+        fail_msg: |
+          wg-hub is not in the expected state.
+          wg0 address: {{ wg_hub_wg0_addr.stdout }}
+          wg show: {{ wg_hub_wg_show.stdout }}
+          ip route: {{ wg_hub_routes.stdout }}
+
+    - name: Show wg show
+      debug:
+        var: wg_hub_wg_show.stdout_lines
+
+    - name: Show the wg0 address and routes
+      debug:
+        msg:
+          - "{{ wg_hub_wg0_addr.stdout }}"
+          - "{{ wg_hub_routes.stdout_lines }}"
+
+    - name: Show the hub firewall table
+      debug:
+        var: wg_hub_nft_table.stdout_lines
+
+    - name: Note when no nodes are onboarded yet
+      debug:
+        msg: >-
+          No peers registered yet. On the hub, run:
+          /usr/local/sbin/add-node.sh NAME [PUBLIC_KEY]
+      when: "'peer:' not in wg_hub_wg_show.stdout"

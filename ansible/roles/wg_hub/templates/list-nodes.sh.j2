@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# list-nodes.sh - show the registered proxy-node peers on the hub.
+#
+# Managed by Ansible (wg_hub role). Read-only: it reads peers.d/ and asks wg
+# for the latest handshake of each key.
+set -euo pipefail
+
+PEERS_DIR="{{ wg_hub_peers_dir }}"
+IFACE="{{ wg_hub_interface }}"
+
+shopt -s nullglob
+fragments=("$PEERS_DIR"/*.conf)
+shopt -u nullglob
+
+if [[ -z "${fragments[*]:-}" ]]; then
+    echo "No peers registered in $PEERS_DIR."
+    echo "Onboard one with: add-node.sh NAME [PUBLIC_KEY]"
+    exit 0
+fi
+
+handshakes=""
+if command -v wg >/dev/null 2>&1 && ip link show "$IFACE" >/dev/null 2>&1; then
+    handshakes="$(wg show "$IFACE" latest-handshakes 2>/dev/null || true)"
+fi
+
+printf '%-24s %-15s %-46s %s\n' "NAME" "ADDRESS" "PUBLIC KEY" "LAST HANDSHAKE"
+printf '%-24s %-15s %-46s %s\n' "----" "-------" "----------" "--------------"
+
+now="$(date +%s)"
+for fragment in "${fragments[@]}"; do
+    name="$(basename "$fragment" .conf)"
+    address="$(
+        sed -n 's/^[[:space:]]*AllowedIPs[[:space:]]*=[[:space:]]*//p' "$fragment" \
+            | tr ',' '\n' \
+            | sed -n 's/^[[:space:]]*\(10\.10\.0\.[0-9]\{1,3\}\/32\)[[:space:]]*$/\1/p' \
+            | head -n 1
+    )"
+    public_key="$(
+        sed -n 's/^[[:space:]]*PublicKey[[:space:]]*=[[:space:]]*//p' "$fragment" | head -n 1
+    )"
+
+    last="never"
+    if [[ -n "$handshakes" && -n "$public_key" ]]; then
+        epoch="$(awk -v key="$public_key" '$1 == key { print $2 }' <<<"$handshakes" | head -n 1)"
+        if [[ -n "$epoch" && "$epoch" != "0" ]]; then
+            last="$((now - epoch))s ago"
+        fi
+    fi
+
+    printf '%-24s %-15s %-46s %s\n' "$name" "${address:--}" "${public_key:--}" "$last"
+done

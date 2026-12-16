@@ -1,0 +1,228 @@
+---
+# proxy_orchestrator - deploy the proxy node control plane (FastAPI + uvicorn).
+# Private bind only (10.0.0.80:8080). Idempotent: the venv is created once,
+# requirements are reinstalled only when requirements.txt changes, and the
+# service restarts only on unit/env/requirements changes.
+
+- name: Require the orchestrator admin token
+  assert:
+    that:
+      - app_admin_token | length > 0
+    fail_msg: >-
+      PROXY_ORCHESTRATOR_ADMIN_TOKEN is empty. The orchestrator cannot start
+      without an admin token. Export it (from the GitHub secret store) before
+      running this playbook.
+    quiet: true
+
+- name: Warn when the consumer token is empty (Phase 1 only)
+  debug:
+    msg: >-
+      PROXY_ORCHESTRATOR_TOKEN is empty. /v1/leases stays unusable until it is
+      set; this is acceptable only while Phase 1 uses fake-node registration.
+  when: app_consumer_token | length == 0
+
+# The service source lives in this repo, not on the target, so check it on the
+# controller and fail with a useful message instead of a raw copy error.
+- name: Check the service source tree on the controller
+  stat:
+    path: "{{ app_source }}"
+  delegate_to: localhost
+  become: false
+  register: app_source_stat
+
+- name: Fail clearly when the service source is missing
+  assert:
+    that:
+      - app_source_stat.stat.isdir | default(false)
+    fail_msg: >-
+      Service source not found at {{ app_source }}. Expected
+      services/proxy-orchestrator/ in the infrastructure repo (role_path is
+      {{ role_path }}).
+
+- name: Check the requirements file exists
+  stat:
+    path: "{{ app_source }}/requirements.txt"
+  delegate_to: localhost
+  become: false
+  register: app_requirements_stat
+
+- name: Fail clearly when requirements.txt is missing
+  assert:
+    that:
+      - app_requirements_stat.stat.exists | default(false)
+    fail_msg: >-
+      {{ app_source }}/requirements.txt is missing; the venv cannot be built.
+
+- name: Install runtime and firewall packages
+  apt:
+    name:
+      - python3
+      - python3-venv
+      - python3-pip
+      - nftables
+      - curl
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create the service group
+  group:
+    name: "{{ app_group }}"
+    system: true
+
+- name: Create the service user
+  user:
+    name: "{{ app_user }}"
+    group: "{{ app_group }}"
+    system: true
+    shell: /usr/sbin/nologin
+    home: "{{ app_dir }}"
+    create_home: false
+
+- name: Create application, log, state and config directories
+  file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner | default(app_user) }}"
+    group: "{{ item.group | default(app_group) }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ app_dir }}", mode: "0755" }
+    - { path: "{{ app_current }}", mode: "0755" }
+    - { path: "{{ app_log_dir }}", mode: "0755" }
+    - { path: "{{ app_state_dir }}", mode: "0750" }
+    - { path: "/etc/{{ app_name }}", mode: "0755", owner: root, group: root }
+
+# Single-directory release: the service is small and stateless apart from
+# SQLite under app_state_dir. Any .venv/__pycache__/tests in the source tree
+# are copied too; they are harmless and the role does not depend on them.
+- name: Copy the service source into current/
+  copy:
+    src: "{{ app_source }}/"
+    dest: "{{ app_current }}/"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: preserve
+    directory_mode: "0755"
+  notify: restart proxy-orchestrator
+
+- name: Create the virtualenv
+  command: "python3 -m venv {{ app_venv }}"
+  args:
+    creates: "{{ app_venv }}/bin/python"
+  register: app_venv_create
+
+- name: Read the virtualenv pip version
+  command: "{{ app_venv }}/bin/pip --version"
+  register: app_pip_version
+  changed_when: false
+  failed_when: false
+
+- name: Decide whether the venv pip needs upgrading
+  set_fact:
+    app_pip_needs_upgrade: >-
+      {{ (app_pip_version.rc | default(1)) != 0 or
+         ((app_pip_version.stdout | default('pip 0', true) | trim).split(' ')[1]
+          is version(app_pip_min_version, '<')) }}
+
+- name: Upgrade pip to the repo floor
+  command: >-
+    {{ app_venv }}/bin/pip install --disable-pip-version-check --no-input
+    --upgrade 'pip>={{ app_pip_min_version }}'
+  register: app_pip_upgrade
+  changed_when: "'Successfully installed' in app_pip_upgrade.stdout"
+  when: app_pip_needs_upgrade | bool
+
+- name: Stage requirements.txt for change detection
+  copy:
+    src: "{{ app_source }}/requirements.txt"
+    dest: "{{ app_dir }}/requirements.txt"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0644"
+  register: app_requirements
+
+- name: Install Python requirements
+  command: >-
+    {{ app_venv }}/bin/pip install --disable-pip-version-check --no-input
+    -r {{ app_dir }}/requirements.txt
+  register: app_requirements_install
+  changed_when: "'Successfully installed' in app_requirements_install.stdout"
+  when: >-
+    app_venv_create is changed or
+    app_requirements is changed or
+    app_pip_upgrade is changed
+  notify: restart proxy-orchestrator
+
+- name: Render the service environment file
+  template:
+    src: env.j2
+    dest: "/etc/{{ app_name }}/env"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  notify: restart proxy-orchestrator
+
+- name: Render the systemd unit
+  template:
+    src: proxy-orchestrator.service.j2
+    dest: "/etc/systemd/system/{{ app_name }}.service"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart proxy-orchestrator
+
+# This LXC runs nothing else, so a dedicated drop-by-default ruleset is safe.
+# Validate before the handler reloads it; an invalid file would otherwise cut
+# the SSH session that deployed it.
+- name: Deploy the nftables ruleset
+  template:
+    src: nftables.conf.j2
+    dest: /etc/nftables.conf
+    owner: root
+    group: root
+    mode: "0644"
+    backup: true
+  notify: reload nftables
+
+- name: Validate the nftables ruleset
+  command: nft -c -f /etc/nftables.conf
+  register: app_nft_check
+  changed_when: false
+
+- name: Enable nftables
+  systemd:
+    name: nftables
+    state: started
+    enabled: true
+
+- name: Enable and start the orchestrator
+  systemd:
+    name: "{{ app_name }}.service"
+    state: started
+    enabled: true
+    daemon_reload: true
+
+# Non-fatal: a slow first start must not fail provisioning. The host playbook
+# performs the hard verification after handlers have run.
+- name: Wait for the health endpoint
+  uri:
+    url: "{{ app_health_url }}"
+    status_code: 200
+    timeout: 5
+  register: app_health
+  retries: 12
+  delay: 5
+  until: app_health.status == 200
+  failed_when: false
+  changed_when: false
+
+- name: Warn when the health endpoint is not ready yet
+  debug:
+    msg: >-
+      {{ app_health_url }} did not return 200 (status
+      {{ app_health.status | default('unreachable') }}). Check
+      `journalctl -u {{ app_name }} -n 100`. The play continues so a slow first
+      start does not block provisioning.
+  when: app_health.status | default(0) != 200

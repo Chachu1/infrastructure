@@ -1,0 +1,150 @@
+---
+# wg_hub - WireGuard hub for proxy nodes.
+#
+# /etc/wireguard/wg0.interface.conf is Ansible-owned. Peer fragments under
+# /etc/wireguard/peers.d/ are owned by add-node.sh / remove-node.sh and are
+# never written or deleted by this role, so an Ansible run can not drop a node.
+# render-wg-conf.sh rebuilds /etc/wireguard/wg0.conf from both and reloads a
+# live interface with `wg syncconf`.
+
+- name: Install WireGuard, nftables and basic tools
+  apt:
+    name: "{{ wg_hub_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Ensure the hub directories exist
+  file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ wg_hub_config_dir }}", mode: "0700" }
+    - { path: "{{ wg_hub_peers_dir }}", mode: "0700" }
+    - { path: "{{ wg_hub_clients_dir }}", mode: "0700" }
+    - { path: "{{ wg_hub_nft_dir }}", mode: "0755" }
+    - { path: "{{ wg_hub_bin_dir }}", mode: "0755" }
+
+# The private key is generated on the hub exactly once. It is never rendered
+# from a variable or committed: the role only reads the file back with slurp.
+- name: Check for the hub private key
+  stat:
+    path: "{{ wg_hub_private_key_file }}"
+  register: wg_hub_private_key_stat
+
+- name: Generate the hub private key
+  command: wg genkey
+  register: wg_hub_genkey
+  when: not wg_hub_private_key_stat.stat.exists
+  changed_when: true
+  no_log: true
+
+- name: Store the hub private key
+  copy:
+    dest: "{{ wg_hub_private_key_file }}"
+    content: "{{ wg_hub_genkey.stdout }}\n"
+    owner: root
+    group: root
+    mode: "0600"
+  when: not wg_hub_private_key_stat.stat.exists
+  no_log: true
+
+- name: Enforce private key permissions
+  file:
+    path: "{{ wg_hub_private_key_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Read the hub private key
+  slurp:
+    src: "{{ wg_hub_private_key_file }}"
+  register: wg_hub_private_key_slurp
+  no_log: true
+
+- name: Set the hub private key fact
+  set_fact:
+    wg_hub_private_key: "{{ wg_hub_private_key_slurp.content | b64decode | trim }}"
+  no_log: true
+
+- name: Derive the hub public key
+  command:
+    cmd: wg pubkey
+    stdin: "{{ wg_hub_private_key }}"
+  register: wg_hub_pubkey
+  changed_when: false
+  no_log: true
+
+- name: Publish the hub public key
+  copy:
+    dest: "{{ wg_hub_public_key_file }}"
+    content: "{{ wg_hub_pubkey.stdout }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Show the hub public key
+  debug:
+    msg: "Hub WireGuard public key: {{ wg_hub_pubkey.stdout }}"
+
+- name: Render the WireGuard interface configuration
+  template:
+    src: wg0.interface.conf.j2
+    dest: "{{ wg_hub_interface_conf }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Render the hub firewall policy
+  template:
+    src: wg-hub.nft.j2
+    dest: "{{ wg_hub_nft_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: reload wg hub firewall
+
+- name: Persist IPv4 forwarding
+  copy:
+    dest: /etc/sysctl.d/99-wg-hub.conf
+    content: |
+      # Managed by Ansible (wg_hub): the hub forwards between wg0 and eth0.
+      net.ipv4.ip_forward = 1
+    owner: root
+    group: root
+    mode: "0644"
+  notify: reload wg hub sysctl
+
+- name: Enable IPv4 forwarding now
+  sysctl:
+    name: net.ipv4.ip_forward
+    value: "1"
+    sysctl_set: true
+    state: present
+    reload: true
+
+- name: Install the peer management scripts
+  template:
+    src: "{{ item }}.j2"
+    dest: "{{ wg_hub_bin_dir }}/{{ item }}"
+    owner: root
+    group: root
+    mode: "0755"
+  loop: "{{ wg_hub_scripts }}"
+
+# Always rebuild wg0.conf: it is cheap, and it must exist before wg-quick
+# starts on a fresh container. render-wg-conf.sh reloads a live interface.
+- name: Build wg0.conf from the interface file and peer fragments
+  command: "{{ wg_hub_bin_dir }}/render-wg-conf.sh"
+  register: wg_hub_render
+  changed_when: false
+
+- name: Enable and start wg-quick on wg0
+  systemd:
+    name: "wg-quick@{{ wg_hub_interface }}"
+    enabled: true
+    state: started

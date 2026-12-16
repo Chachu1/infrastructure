@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# remove-node.sh - revoke a proxy node (WireGuard peer) on the hub.
+#
+# Managed by Ansible (wg_hub role). Do not edit this copy on the hub.
+#
+# Deletes the peer fragment and reloads wg0 with wg syncconf, so the node loses
+# tunnel access immediately. Orchestrator registry cleanup is a separate step.
+set -euo pipefail
+
+PEERS_DIR="{{ wg_hub_peers_dir }}"
+CLIENTS_DIR="{{ wg_hub_clients_dir }}"
+RENDER_SCRIPT="{{ wg_hub_bin_dir }}/render-wg-conf.sh"
+LOCK_FILE="/run/lock/wg-hub-peers.lock"
+
+usage() {
+    cat <<EOF
+Usage: $(basename "$0") NAME
+
+Remove the WireGuard peer registered as NAME from this hub, then reload wg0
+with wg syncconf. The node's tunnel access stops immediately.
+
+This does not remove the node from the orchestrator registry: do that in the
+UI ("Remove from registry") or with DELETE /v1/admin/nodes/{node_id}.
+EOF
+}
+
+die() {
+    echo "remove-node: $*" >&2
+    exit 1
+}
+
+[[ $# -eq 1 ]] || { usage >&2; exit 1; }
+
+NAME="$1"
+[[ "$NAME" =~ ^[a-z0-9][a-z0-9-]{0,30}$ ]] \
+    || die "invalid NAME '$NAME' (lowercase letters, digits and hyphens; max 31 chars)"
+
+[[ $EUID -eq 0 ]] || die "must run as root"
+command -v wg >/dev/null 2>&1 || die "wg not found (install wireguard-tools)"
+
+exec 9>"$LOCK_FILE"
+flock -n 9 || die "another add-node/remove-node run is in progress"
+
+FRAGMENT="$PEERS_DIR/$NAME.conf"
+[[ -f "$FRAGMENT" ]] || die "no peer named '$NAME' ($FRAGMENT not found)"
+
+NODE_IP="$(
+    sed -n 's/^[[:space:]]*AllowedIPs[[:space:]]*=[[:space:]]*//p' "$FRAGMENT" \
+        | tr ',' '\n' \
+        | sed -n 's/^[[:space:]]*\(10\.10\.0\.[0-9]\{1,3\}\)\/32[[:space:]]*$/\1/p' \
+        | head -n 1
+)"
+
+rm -f "$FRAGMENT"
+
+if [[ -x "$RENDER_SCRIPT" ]]; then
+    "$RENDER_SCRIPT"
+else
+    bash "$RENDER_SCRIPT"
+fi
+
+if [[ -n "$NODE_IP" ]]; then
+    echo "Removed peer '$NAME' (${NODE_IP}/32). Tunnel access revoked."
+else
+    echo "Removed peer '$NAME'."
+fi
+
+echo
+echo "Follow-ups:"
+echo "  - Remove the node from the orchestrator registry (UI: Remove from registry,"
+echo "    or DELETE /v1/admin/nodes/{node_id})."
+if [[ -e "$CLIENTS_DIR/$NAME.key" ]]; then
+    echo "  - A generated private key is still at $CLIENTS_DIR/$NAME.key; shred it if unused:"
+    echo "      shred -u $CLIENTS_DIR/$NAME.key"
+fi
+echo "  - Confirm wg show wg0 no longer lists the peer."

@@ -1,0 +1,47 @@
+---
+# proxy_orchestrator - private control plane for the proxy node fleet.
+# FastAPI service from services/proxy-orchestrator, served by uvicorn from a
+# venv, bound to the LXC's private address only.
+
+app_name: proxy-orchestrator
+app_user: proxy-orchestrator
+app_group: proxy-orchestrator
+
+app_dir: /opt/proxy-orchestrator
+app_current: "{{ app_dir }}/current"
+app_venv: "{{ app_dir }}/venv"
+
+app_log_dir: /var/log/proxy-orchestrator
+app_state_dir: /var/lib/proxy-orchestrator
+app_db: /var/lib/proxy-orchestrator/state.db
+
+app_bind: 10.0.0.80
+app_port: 8080
+app_entrypoint: app:app
+app_health_url: "http://{{ app_bind }}:{{ app_port }}/health"
+
+# Service source in the infrastructure repo. role_path is
+# .../ansible/roles/proxy_orchestrator, so this resolves to
+# <repo>/services/proxy-orchestrator.
+app_source: "{{ role_path }}/../../../services/proxy-orchestrator"
+
+# Runtime behaviour rendered into /etc/proxy-orchestrator/env.
+app_heartbeat_timeout_s: 90
+app_canary: ifconfig.me:80
+app_probe_interval_s: 60
+app_enable_probe: true
+
+# Tokens come from GitHub secrets -> environment, never from git.
+# The admin token is mandatory; the consumer token may be empty in Phase 1.
+app_consumer_token: "{{ lookup('env', 'PROXY_ORCHESTRATOR_TOKEN') }}"
+app_admin_token: "{{ lookup('env', 'PROXY_ORCHESTRATOR_ADMIN_TOKEN') }}"
+
+# Repo-wide pip floor (emSign CA incident, Oct 2026).
+app_pip_min_version: "26.2.2"
+
+# Firewall allowlists. The orchestrator has no public exposure.
+app_ssh_allowed_cidrs:
+  - 10.0.0.0/24
+app_api_allowed_cidrs:
+  - 10.0.0.0/24
+  - 10.10.0.0/24

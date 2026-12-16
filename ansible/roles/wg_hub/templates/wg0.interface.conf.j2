@@ -1,0 +1,15 @@
+# Managed by Ansible (wg_hub role). Do not edit on the hub.
+#
+# This file is the Ansible-owned half of the interface. It is concatenated
+# with the peer fragments in {{ wg_hub_peers_dir }}/ by render-wg-conf.sh to
+# build {{ wg_hub_generated_conf }}.
+#
+# SaveConfig is deliberately absent: wg-quick must never rewrite the config
+# on down/up, because the peers are managed by add-node.sh / remove-node.sh.
+
+[Interface]
+Address = {{ wg_hub_address }}
+ListenPort = {{ wg_hub_listen_port }}
+PrivateKey = {{ wg_hub_private_key }}
+PostUp = sysctl -w net.ipv4.ip_forward=1; nft -f {{ wg_hub_nft_file }}
+PostDown = nft delete table inet wg_hub 2>/dev/null || true

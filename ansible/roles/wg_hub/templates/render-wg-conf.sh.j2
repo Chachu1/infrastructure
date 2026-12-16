@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# render-wg-conf.sh - build /etc/wireguard/wg0.conf from the Ansible-owned
+# interface file plus the peer fragments, then reload a live interface.
+#
+# Managed by Ansible (wg_hub role). Do not edit this copy on the hub.
+#
+# Peer fragments are never rewritten or deleted here. When wg0 is up the new
+# config is applied with `wg syncconf`, which updates peers in place without
+# tearing the tunnel down.
+set -euo pipefail
+umask 077
+
+IFACE="{{ wg_hub_interface }}"
+INTERFACE_CONF="{{ wg_hub_interface_conf }}"
+PEERS_DIR="{{ wg_hub_peers_dir }}"
+OUTPUT_CONF="{{ wg_hub_generated_conf }}"
+
+die() {
+    echo "render-wg-conf: $*" >&2
+    exit 1
+}
+
+[[ $EUID -eq 0 ]] || die "must run as root"
+[[ -r "$INTERFACE_CONF" ]] || die "missing $INTERFACE_CONF (is wg_hub deployed?)"
+command -v wg >/dev/null 2>&1 || die "wg not found (install wireguard-tools)"
+
+tmp="$(mktemp "${OUTPUT_CONF}.XXXXXX")"
+trap 'rm -f "$tmp"' EXIT
+
+cat "$INTERFACE_CONF" > "$tmp"
+
+peer_count=0
+for fragment in "$PEERS_DIR"/*.conf; do
+    [[ -e "$fragment" ]] || continue
+    printf '\n' >> "$tmp"
+    cat "$fragment" >> "$tmp"
+    peer_count=$((peer_count + 1))
+done
+
+chmod 600 "$tmp"
+mv "$tmp" "$OUTPUT_CONF"
+trap - EXIT
+
+echo "Rendered $OUTPUT_CONF with $peer_count peer(s)."
+
+if ip link show "$IFACE" >/dev/null 2>&1; then
+    wg syncconf "$IFACE" <(wg-quick strip "$IFACE")
+    echo "Applied to $IFACE with wg syncconf."
+fi

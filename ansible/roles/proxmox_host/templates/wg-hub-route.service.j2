@@ -1,0 +1,12 @@
+[Unit]
+Description=Route WireGuard proxy-node subnet via the wg-hub LXC
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/sbin/ip route replace {{ wg_hub_subnet }} via {{ wg_hub_ip }}
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

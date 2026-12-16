@@ -110,6 +110,18 @@
         iptables -t nat -A PREROUTING -i eno1 -p tcp --dport 443 -j DNAT --to-destination {{ gateway_ip }}:443
       iptables -t nat -C PREROUTING -i eno1 -p udp --dport 51820 -j DNAT --to-destination {{ gateway_ip }}:51820 2>/dev/null || \
         iptables -t nat -A PREROUTING -i eno1 -p udp --dport 51820 -j DNAT --to-destination {{ gateway_ip }}:51820
+      # WireGuard hub for proxy nodes: the only public port for the
+      # proxy-orchestrator stack. The Hetzner cloud firewall (if attached)
+      # must also allow inbound UDP {{ wg_hub_port }}; that firewall is not
+      # managed by this repo.
+      iptables -t nat -C PREROUTING -i eno1 -p udp --dport {{ wg_hub_port }} -j DNAT --to-destination {{ wg_hub_ip }}:{{ wg_hub_port }} 2>/dev/null || \
+        iptables -t nat -A PREROUTING -i eno1 -p udp --dport {{ wg_hub_port }} -j DNAT --to-destination {{ wg_hub_ip }}:{{ wg_hub_port }}
+      # Allow the app fleet to reach proxy nodes via the hub and the return
+      # path. The hub enforces the actual port-level allowlist.
+      iptables -C FORWARD -s {{ private_subnet }} -d {{ wg_hub_subnet }} -j ACCEPT 2>/dev/null || \
+        iptables -A FORWARD -s {{ private_subnet }} -d {{ wg_hub_subnet }} -j ACCEPT
+      iptables -C FORWARD -s {{ wg_hub_subnet }} -d {{ private_subnet }} -j ACCEPT 2>/dev/null || \
+        iptables -A FORWARD -s {{ wg_hub_subnet }} -d {{ private_subnet }} -j ACCEPT
       iptables -t nat -C POSTROUTING -s {{ private_subnet }} -o eno1 -j MASQUERADE 2>/dev/null || \
         iptables -t nat -A POSTROUTING -s {{ private_subnet }} -o eno1 -j MASQUERADE
       # Headscale embedded DERP/STUN: public UDP 3478 is DNATed to the
@@ -124,6 +136,32 @@
     rules
     iptables-save > /etc/iptables/rules.v4
   changed_when: false
+
+# Route the WireGuard node subnet through the hub LXC so every app LXC can
+# reach proxy nodes without per-LXC routes. Persisted by the systemd oneshot
+# unit below; the command task applies it immediately on this run.
+- name: Deploy WireGuard hub route unit
+  ansible.builtin.template:
+    src: wg-hub-route.service.j2
+    dest: /etc/systemd/system/wg-hub-route.service
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Apply WireGuard hub route immediately
+  ansible.builtin.command:
+    cmd: /sbin/ip route replace {{ wg_hub_subnet }} via {{ wg_hub_ip }}
+  changed_when: false
+
+- name: Enable and start WireGuard hub route unit
+  ansible.builtin.systemd:
+    name: wg-hub-route.service
+    enabled: true
+    state: started
+    daemon_reload: true
+  # In check mode the template above is not written, so systemd cannot
+  # resolve the unit yet.
+  when: not ansible_check_mode
 
 # OpenSearch (used by the Graylog LXC) requires a high mmap limit. This is a
 # host-level kernel tunable that unprivileged LXCs inherit, so setting it once
