@@ -59,7 +59,7 @@
       assert:
         that:
           - "'interface: wg0' in wg_hub_wg_show.stdout"
-          - "'listening port 51821' in wg_hub_wg_show.stdout"
+          - "'listening port: 51821' in wg_hub_wg_show.stdout"
           - "'inet 10.10.0.1/24' in wg_hub_wg0_addr.stdout"
           - "'table inet wg_hub' in wg_hub_nft_ruleset.stdout"
           - "'udp dport 51821' in wg_hub_nft_table.stdout"
