@@ -51,15 +51,18 @@ jobs:
       - name: Comment PR with Plan
         uses: actions/github-script@v8
         if: github.event_name == 'pull_request'
+        env:
+          PLAN_STDOUT: ${{ steps.plan.outputs.stdout }}
+          PLAN_OUTCOME: ${{ steps.plan.outcome }}
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
-            const output = `#### Terraform Plan (germany1) 📖 \`${{ steps.plan.outcome }}\`
+            const output = `#### Terraform Plan (germany1) 📖 \`${process.env.PLAN_OUTCOME}\`
 
             <details><summary>Show Plan</summary>
 
-            \`\`\`
-            ${{ steps.plan.outputs.stdout }}
+            \`\`\`hcl
+            ${process.env.PLAN_STDOUT}
             \`\`\`
 
             </details>
@@ -113,15 +116,18 @@ jobs:
       - name: Comment PR with Site A Plan
         uses: actions/github-script@v8
         if: github.event_name == 'pull_request'
+        env:
+          PLAN_STDOUT: ${{ steps.plan.outputs.stdout }}
+          PLAN_OUTCOME: ${{ steps.plan.outcome }}
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
-            const output = `#### Terraform Plan (site-a) 📖 \`${{ steps.plan.outcome }}\`
+            const output = `#### Terraform Plan (site-a) 📖 \`${process.env.PLAN_OUTCOME}\`
 
             <details><summary>Show Plan</summary>
 
-            \`\`\`
-            ${{ steps.plan.outputs.stdout }}
+            \`\`\`hcl
+            ${process.env.PLAN_STDOUT}
             \`\`\`
 
             </details>
@@ -175,15 +181,18 @@ jobs:
       - name: Comment PR with Site B Plan
         uses: actions/github-script@v8
         if: github.event_name == 'pull_request'
+        env:
+          PLAN_STDOUT: ${{ steps.plan.outputs.stdout }}
+          PLAN_OUTCOME: ${{ steps.plan.outcome }}
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
-            const output = `#### Terraform Plan (site-b) 📖 \`${{ steps.plan.outcome }}\`
+            const output = `#### Terraform Plan (site-b) 📖 \`${process.env.PLAN_OUTCOME}\`
 
             <details><summary>Show Plan</summary>
 
-            \`\`\`
-            ${{ steps.plan.outputs.stdout }}
+            \`\`\`hcl
+            ${process.env.PLAN_STDOUT}
             \`\`\`
 
             </details>
