@@ -87,6 +87,7 @@
   become: true
   register: proxy_node_add_result
   changed_when: true
+  throttle: 1
   when: not proxy_node_hub_peer_stat.stat.exists
 
 - name: Read the node peer fragment from the hub
@@ -159,13 +160,20 @@
   when: (proxy_node_dante_version_check.stdout | default('')).strip() != proxy_node_dante_version
 
 - name: Download pinned dante-server package
-  get_url:
-    url: "{{ proxy_node_dante_package_url }}"
-    dest: "{{ proxy_node_dante_package_path }}"
-    checksum: "sha256:{{ proxy_node_dante_package_sha256 }}"
-    owner: root
-    group: root
-    mode: "0644"
+  shell: |
+    set -euo pipefail
+    dest="{{ proxy_node_dante_package_path }}"
+    expected="{{ proxy_node_dante_package_sha256 }}"
+    if [ -f "$dest" ] && printf '%s  %s\n' "$expected" "$dest" | sha256sum -c --status; then
+      echo verified
+      exit 0
+    fi
+    curl -fsSL --retry 3 --retry-delay 3 -o "$dest.tmp" "{{ proxy_node_dante_package_url }}"
+    printf '%s  %s\n' "$expected" "$dest.tmp" | sha256sum -c --status
+    mv "$dest.tmp" "$dest"
+    echo downloaded
+  register: proxy_node_dante_download
+  changed_when: "'downloaded' in proxy_node_dante_download.stdout"
   when: (proxy_node_dante_version_check.stdout | default('')).strip() != proxy_node_dante_version
 
 - name: Install pinned dante-server package
