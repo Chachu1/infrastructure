@@ -2,3 +2,5 @@
 guest_bridge_name: "vmbr1"
 # Set per site group, e.g. "10.0.1.1/24" (site-a) or "10.0.2.1/24" (site-b).
 guest_bridge_address: ""
+guest_bridge_subnet: ""
+guest_bridge_uplink: "vmbr0"
