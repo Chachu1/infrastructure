@@ -52,6 +52,14 @@ table ip nat {
     chain postrouting {
         type nat hook postrouting priority 100;
 
+        # Preserve the wg-hub source address for the host's UDP 51820 DNAT
+        # return path (WireGuard handshake replies must keep source 10.0.0.5).
+        ip saddr {{ wg_hub_ip }} oifname "eth0" return
+
+        # Preserve app/node source addresses for traffic routed to the proxy
+        # node subnet via wg-hub.
+        ip daddr {{ wg_hub_subnet }} return
+
         # Preserve the Headscale VM's source address on the way to the host:
         # its STUN replies ride the host's UDP/3478 DNAT, and masquerading
         # them to this gateway breaks the DNAT return path (DERP netcheck).
