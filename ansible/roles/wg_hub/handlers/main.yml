@@ -1,4 +1,11 @@
 ---
+- name: restart wg hub interface
+  systemd:
+    name: "wg-quick@{{ wg_hub_interface }}"
+    state: restarted
+    enabled: true
+    daemon_reload: true
+
 - name: reload wg hub firewall
   command: nft -f {{ wg_hub_nft_file }}
   changed_when: true

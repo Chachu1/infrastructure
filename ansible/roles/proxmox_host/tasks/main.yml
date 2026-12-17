@@ -108,12 +108,14 @@
         iptables -t nat -A PREROUTING -i eno1 -p tcp --dport 80 -j DNAT --to-destination {{ gateway_ip }}:80
       iptables -t nat -C PREROUTING -i eno1 -p tcp --dport 443 -j DNAT --to-destination {{ gateway_ip }}:443 2>/dev/null || \
         iptables -t nat -A PREROUTING -i eno1 -p tcp --dport 443 -j DNAT --to-destination {{ gateway_ip }}:443
-      iptables -t nat -C PREROUTING -i eno1 -p udp --dport 51820 -j DNAT --to-destination {{ gateway_ip }}:51820 2>/dev/null || \
-        iptables -t nat -A PREROUTING -i eno1 -p udp --dport 51820 -j DNAT --to-destination {{ gateway_ip }}:51820
+      # Retire the old gateway/home WireGuard DNAT on UDP {{ wg_hub_port }};
+      # this public port now belongs to the proxy hub.
+      while iptables -t nat -C PREROUTING -i eno1 -p udp --dport {{ wg_hub_port }} -j DNAT --to-destination {{ gateway_ip }}:{{ wg_hub_port }} 2>/dev/null; do
+        iptables -t nat -D PREROUTING -i eno1 -p udp --dport {{ wg_hub_port }} -j DNAT --to-destination {{ gateway_ip }}:{{ wg_hub_port }}
+      done
       # WireGuard hub for proxy nodes: the only public port for the
-      # proxy-orchestrator stack. The Hetzner cloud firewall (if attached)
-      # must also allow inbound UDP {{ wg_hub_port }}; that firewall is not
-      # managed by this repo.
+      # proxy-orchestrator stack. The Hetzner cloud firewall allows UDP
+      # {{ wg_hub_port }} from 0.0.0.0/0.
       iptables -t nat -C PREROUTING -i eno1 -p udp --dport {{ wg_hub_port }} -j DNAT --to-destination {{ wg_hub_ip }}:{{ wg_hub_port }} 2>/dev/null || \
         iptables -t nat -A PREROUTING -i eno1 -p udp --dport {{ wg_hub_port }} -j DNAT --to-destination {{ wg_hub_ip }}:{{ wg_hub_port }}
       # Allow the app fleet to reach proxy nodes via the hub and the return

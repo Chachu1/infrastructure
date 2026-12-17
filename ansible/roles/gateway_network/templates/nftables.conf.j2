@@ -26,9 +26,6 @@ table inet filter {
         # Allow from private network
         ip saddr {{ private_subnet }} accept
 
-        # Allow from home network via WireGuard
-        ip saddr 192.168.1.0/24 accept
-
         # Drop everything else
         drop
     }
@@ -41,9 +38,6 @@ table inet filter {
 
         # Allow forwarding from private network
         ip saddr {{ private_subnet }} accept
-
-        # Allow forwarding from home network via WireGuard
-        ip saddr 192.168.1.0/24 accept
 
         # Allow forwarding to private network
         ip daddr {{ private_subnet }} accept
@@ -58,9 +52,6 @@ table ip nat {
     chain postrouting {
         type nat hook postrouting priority 100;
 
-        # Masquerade outgoing traffic from private network to home network via WireGuard
-        ip saddr {{ private_subnet }} oifname "wg0" masquerade
-
         # Preserve the Headscale VM's source address on the way to the host:
         # its STUN replies ride the host's UDP/3478 DNAT, and masquerading
         # them to this gateway breaks the DNAT return path (DERP netcheck).
@@ -68,8 +59,5 @@ table ip nat {
 
         # Masquerade outgoing traffic from private network to internet via Proxmox host
         ip saddr {{ private_subnet }} oifname "eth0" masquerade
-
-        # Masquerade traffic from home network via WireGuard into private network
-        iifname "wg0" ip saddr 192.168.1.0/24 masquerade
     }
 }

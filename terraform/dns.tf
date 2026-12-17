@@ -16,7 +16,7 @@ resource "cloudflare_record" "service" {
 }
 
 # WireGuard hub endpoint for proxy nodes. DNS-only (grey cloud): the nodes
-# speak UDP/51821 directly to the Proxmox host, not through Cloudflare.
+# speak UDP/51820 directly to the Proxmox host, not through Cloudflare.
 resource "cloudflare_record" "wg_hub" {
   zone_id         = var.cloudflare_zone_id
   name            = "wg.mhlab.me"

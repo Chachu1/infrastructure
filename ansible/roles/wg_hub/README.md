@@ -4,13 +4,13 @@ Private WireGuard hub for proxy nodes. Runs on the privileged `wg-hub` LXC
 (`10.0.0.5`) with kernel WireGuard via `wg-quick@wg0`.
 
 - Hub tunnel address: `10.10.0.1/24`
-- Listen port: `51821/udp`
-- Public endpoint: `wg.mhlab.me:51821` (`168.119.81.167`)
+- Listen port: `51820/udp`
+- Public endpoint: `wg.mhlab.me:51820` (`168.119.81.167`)
 - Node subnet: `10.10.0.0/24`; nodes get `10.10.0.11` .. `10.10.0.250`
 
-**UDP 51821 is the only public port.** SSH, SOCKS, the orchestrator and
+**UDP 51820 is the only public port.** SSH, SOCKS, the orchestrator and
 FlareSolverr are reachable only from the internal `10.0.0.0/24` bridge. The
-Proxmox host owns the DNAT (`51821` -> `10.0.0.5:51821`) and the
+Proxmox host owns the DNAT (`51820` -> `10.0.0.5:51820`) and the
 `10.10.0.0/24 via 10.0.0.5` route; both live in the `proxmox_host` role.
 
 ## Layout
@@ -75,7 +75,7 @@ PrivateKey = <node private key>
 
 [Peer]
 PublicKey = <hub public key>
-Endpoint = wg.mhlab.me:51821
+Endpoint = wg.mhlab.me:51820
 AllowedIPs = 10.0.0.0/24,10.10.0.0/24
 PersistentKeepalive = 25
 ```
@@ -101,7 +101,7 @@ leftover `/etc/wireguard/clients/NAME.key`.
 On the hub:
 
 ```bash
-wg show                                    # interface wg0, listening port 51821, peers
+wg show                                    # interface wg0, listening port 51820, peers
 wg show wg0 latest-handshakes              # fresh epoch = tunnel is up
 nft list table inet wg_hub                 # input/forward policy
 ip -4 addr show wg0                        # inet 10.10.0.1/24
@@ -117,7 +117,7 @@ ssh root@10.10.0.N                                 # Phase 0 / management only
 ping -c1 10.10.0.N
 ```
 
-From outside: `nmap -sU -p 51821 168.119.81.167` should be the only open port
+From outside: `nmap -sU -p 51820 168.119.81.167` should be the only open port
 on the public IP; `8080`, `1080`, `8191` and `22` must not answer.
 
 Ansible:
@@ -129,12 +129,12 @@ ansible-playbook playbooks/hosts/wg-hub.yml
 ```
 
 The playbook bootstraps Python, applies the role, then asserts `wg0` is up on
-`10.10.0.1/24` with listening port `51821`, the `wg_hub` nftables table exists
+`10.10.0.1/24` with listening port `51820`, the `wg_hub` nftables table exists
 with the UDP rule, and the `10.10.0.0/24` route is present.
 
 ## Firewall
 
-Input: loopback, established/related, UDP `51821`, SSH from `10.0.0.0/24`, and
+Input: loopback, established/related, UDP `51820`, SSH from `10.0.0.0/24`, and
 ICMP; everything else is dropped.
 
 Forward: established/related, ICMP, nodes -> `10.0.0.80:8080` (orchestrator),
@@ -156,5 +156,7 @@ Output: accept.
 - `PostUp` enables `ip_forward` and loads `/etc/nftables.d/wg-hub.nft`;
   `PostDown` deletes the `inet wg_hub` table. The nft file is idempotent
   (add+delete), so it is safe to reload or include from `/etc/nftables.conf`.
-- This hub is separate from the old home hub (`server.mhlab.me:51820`, subnet
-  `192.168.12.0/24`). The two do not overlap and coexist.
+- UDP `51820` previously belonged to the old gateway/home WireGuard client
+  (`server.mhlab.me:51820`, subnet `192.168.12.0/24`). That client is retired
+  and the public port now belongs to this hub. The old home server may still
+  listen on its own endpoint, but Germany no longer forwards the port to it.

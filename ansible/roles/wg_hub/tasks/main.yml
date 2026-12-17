@@ -98,6 +98,7 @@
     group: root
     mode: "0600"
   no_log: true
+  notify: restart wg hub interface
 
 - name: Render the hub firewall policy
   template:

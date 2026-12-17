@@ -1,13 +1,13 @@
 ---
 # wg_hub - private WireGuard hub for proxy nodes (LXC 10.0.0.5).
-# Only UDP 51821 is public (DNAT on the Proxmox host). See README.md.
+# Only UDP 51820 is public (DNAT on the Proxmox host). See README.md.
 
 wg_hub_interface: wg0
 wg_hub_address: "10.10.0.1/24"
 # The shared inventory vars (group_vars/all/main.yml) are also used by the
 # proxmox_host role for the DNAT and the route.
-wg_hub_listen_port: "{{ wg_hub_port | default(51821) }}"
-wg_hub_endpoint: "wg.mhlab.me:51821"
+wg_hub_listen_port: "{{ wg_hub_port | default(51820) }}"
+wg_hub_endpoint: "wg.mhlab.me:51820"
 
 # WireGuard tunnel subnet for nodes; the hub is always .1.
 wg_hub_wg_subnet: "{{ wg_hub_subnet | default('10.10.0.0/24') }}"

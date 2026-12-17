@@ -15,8 +15,20 @@ client pass {
     log: connect error
 }
 
+client pass {
+    from: {{ proxy_node_wg_ip }}/32 to: 0.0.0.0/0
+    log: connect error
+}
+
 socks pass {
     from: {{ proxy_node_socks_allowed_subnet }} to: 0.0.0.0/0
+    command: connect
+    socksmethod: none
+    log: connect error
+}
+
+socks pass {
+    from: {{ proxy_node_wg_ip }}/32 to: 0.0.0.0/0
     command: connect
     socksmethod: none
     log: connect error

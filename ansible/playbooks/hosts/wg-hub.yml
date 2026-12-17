@@ -1,6 +1,6 @@
 ---
 # wg-hub - private WireGuard hub for proxy nodes (LXC 10.0.0.5).
-# Only UDP 51821 is public; DNAT and the 10.10.0.0/24 route live in the
+# Only UDP 51820 is public; DNAT and the 10.10.0.0/24 route live in the
 # proxmox_host role. See ansible/roles/wg_hub/README.md.
 # Run standalone: ansible-playbook playbooks/hosts/wg-hub.yml
 
@@ -59,10 +59,10 @@
       assert:
         that:
           - "'interface: wg0' in wg_hub_wg_show.stdout"
-          - "'listening port: 51821' in wg_hub_wg_show.stdout"
+          - "'listening port: 51820' in wg_hub_wg_show.stdout"
           - "'inet 10.10.0.1/24' in wg_hub_wg0_addr.stdout"
           - "'table inet wg_hub' in wg_hub_nft_ruleset.stdout"
-          - "'udp dport 51821' in wg_hub_nft_table.stdout"
+          - "'udp dport 51820' in wg_hub_nft_table.stdout"
           - "'10.10.0.0/24 dev wg0' in wg_hub_routes.stdout"
         fail_msg: |
           wg-hub is not in the expected state.
