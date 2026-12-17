@@ -43,8 +43,8 @@ dig +short wg.mhlab.me
 
 Merge the branch to `main` (or run the `Deploy` workflow manually). The pipeline:
 
-1. Terraform creates `wg-hub` (`281`), `proxy-orchestrator` (`282`) and the (still unconfigured) `flaresolverr` LXC (`283`), the DNS record, and regenerates the inventory.
-2. Ansible applies `proxmox_host` (UDP `51820` DNAT + `10.10.0.0/24` route), then `wg-hub`, then `proxy-orchestrator`.
+1. Terraform creates `wg-hub` (`281`), `proxy-orchestrator` (`282`) and the `flaresolverr` LXC (`283`), the DNS record, and regenerates the inventory.
+2. Ansible applies `proxmox_host` (UDP `51820` DNAT + `10.10.0.0/24` route), then `wg-hub`, then `proxy-orchestrator`, and the pinned shared `flaresolverr` role (`10.0.0.81:8191`).
 
 ---
 
@@ -162,13 +162,23 @@ curl -sS -X DELETE http://10.0.0.80:8080/v1/admin/nodes/test-client -H "$H"
 - Remove the peer: `/usr/local/sbin/remove-node.sh <name>` on `10.0.0.5`.
 - Remove the DNAT/route by reverting the `proxmox_host` change and running the playbook.
 - Terraform: removing the three service blocks destroys the LXCs. The DNS record is removed with the config.
-- No consumer traffic uses the orchestrator until Phase 5, so rollback has no scraping impact.
+- Before stopping the orchestrator or removing a node, check for active
+  consumers and follow [the worker cutover guide](scrape-attempt-rollout.md).
+  Managed workers defer when they cannot get a lease.
 
 ---
 
 ## 8. Known Phase 0/1 limitations
 
-- `flaresolverr` LXC is created but not configured until Phase 4. It is idle.
-- No real node is onboarded yet; node A/B onboarding is Phase 2/3.
-- The consumer token can be empty; `/v1/leases` returns 500 until it is set.
+- `flaresolverr` LXC (`10.0.0.81`) is now configured by the pinned private
+  `flaresolverr` Ansible role/playbook; consumer wiring and canary gating are
+  documented in `docs/scrape-attempt-rollout.md`.
+- Consumer env wiring (`PROXY_ORCHESTRATOR_URL` + consumer-only
+  `PROXY_ORCHESTRATOR_TOKEN`, opt-in `SCRAPE_ATTEMPT_LEASES=1`) covers PVL,
+  local-scraper, enrichment-worker and both Carrefour units. The
+  `SCRAPE_ATTEMPT_LEASE_SERVICES` list enables them one service at a time.
+- Node egress-country declaration (`country:AE` etc.) is an explicit deploy
+  gate; repository evidence does not establish both sites' egress country.
+- `GET /ready` is the private aggregate fleet-readiness probe for monitors
+  (HTTP 200/503, healthy node count only; cooldowns/capacity ignored).
 - The dashboard/UI is Phase 6 and is not part of this rollout.

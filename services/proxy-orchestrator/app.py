@@ -1088,7 +1088,57 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(503, "database unavailable") from exc
         return {"status": "ok", "time": iso_utc(utcnow())}
 
+    @app.get("/ready")
+    def ready(request: Request) -> JSONResponse:
+        """Aggregate readiness for private monitors; no node details, no auth.
+
+        Cooldowns and capacity are deliberately ignored: they are scoped or
+        transient and do not mean the fleet is down.
+        """
+
+        store = _store(request)
+        try:
+            store.ping()
+        except Exception as exc:  # pragma: no cover - defensive
+            raise HTTPException(503, "database unavailable") from exc
+        settings = _settings(request)
+        now = utcnow()
+        healthy = _healthy_node_count(
+            store.list_nodes(),
+            now=now,
+            heartbeat_timeout_s=settings.heartbeat_timeout_s,
+        )
+        return JSONResponse(
+            status_code=200 if healthy > 0 else 503,
+            content={
+                "status": "ready" if healthy > 0 else "not_ready",
+                "healthy_nodes": healthy,
+            },
+        )
+
     return app
+
+
+def _node_is_healthy(
+    node: dict[str, Any], *, now: float, heartbeat_timeout_s: float
+) -> bool:
+    return (
+        not node["disabled"]
+        and bool(node["proxy_ok"])
+        and (now - float(node["last_heartbeat"])) <= heartbeat_timeout_s
+    )
+
+
+def _healthy_node_count(
+    nodes: Iterable[dict[str, Any]], *, now: float, heartbeat_timeout_s: float
+) -> int:
+    return sum(
+        1
+        for node in nodes
+        if _node_is_healthy(
+            node, now=now, heartbeat_timeout_s=heartbeat_timeout_s
+        )
+    )
 
 
 def _metric_label(value: Any) -> str:
@@ -1113,12 +1163,8 @@ def _metrics_text(store: Store, settings: Settings, *, now: float) -> str:
     )
     cooling = len(grouped)
     drained = sum(1 for node in nodes if node["disabled"])
-    healthy = sum(
-        1
-        for node in nodes
-        if not node["disabled"]
-        and node["proxy_ok"]
-        and (now - float(node["last_heartbeat"])) <= settings.heartbeat_timeout_s
+    healthy = _healthy_node_count(
+        nodes, now=now, heartbeat_timeout_s=settings.heartbeat_timeout_s
     )
 
     lines: list[str] = [

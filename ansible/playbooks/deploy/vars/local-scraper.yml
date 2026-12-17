@@ -24,10 +24,10 @@ app_env_vars:
   JOB_TRACKER_URL: "http://job-tracker-api:8001"
   LOCAL_SCRAPE_QUEUE_URL: "https://sqs.us-east-1.amazonaws.com/751626788293/price-tracker-local-scrape-queue"
   SCRAPED_DATA_BUCKET: "price-tracker-data-751626788293-us-east-1"
-  # Cloudflare-protected retailers (currently Swas/swsg.co) are fetched through
-  # FlareSolverr on the docker host instead of patchright. See
-  # Price_Tracker services/local-scraper/scrapers/swas_KSA.py.
-  FLARESOLVERR_URL: "http://192.168.1.207:8191"
+  # Move the solver and enable leases together to preserve Swas egress.
+  FLARESOLVERR_URL: "{{ scrape_attempt_solver_url }}"
+  PROXY_ORCHESTRATOR_URL: "http://10.0.0.80:8080"
+  SCRAPE_ATTEMPT_LEASES: "{{ scrape_attempt_leases_enabled }}"
   PVL_PROOF_PREFIX: "screenshots/price-proof/"
   PVL_PROOF_AWS_ACCESS_KEY_ID: "{{ lookup('env', 'SCREENSHOT_SERVICE_AWS_ACCESS_KEY_ID', default='') }}"
   PVL_PROOF_AWS_SECRET_ACCESS_KEY: "{{ lookup('env', 'SCREENSHOT_SERVICE_AWS_SECRET_ACCESS_KEY', default='') }}"
@@ -38,10 +38,11 @@ app_env_vars:
   INTER_TASK_DELAY_SECONDS: "30"
 app_secrets:
   PG_DSN: "{{ lookup('env', 'PG_DSN') }}"
+  PROXY_ORCHESTRATOR_TOKEN: "{{ lookup('env', 'PROXY_ORCHESTRATOR_TOKEN', default='') }}"
   JOB_TRACKER_API_TOKEN: "{{ lookup('env', 'JOB_TRACKER_API_TOKEN', default='') }}"
   AWS_ACCESS_KEY_ID: "{{ lookup('env', 'LOCAL_SCRAPER_AWS_ACCESS_KEY_ID', default='') }}"
   AWS_SECRET_ACCESS_KEY: "{{ lookup('env', 'LOCAL_SCRAPER_AWS_SECRET_ACCESS_KEY', default='') }}"
   # Residential SOCKS5 proxy for tasks flagged proxy=true (scrape_job_catalog.proxy).
   # Sourced from the SCRAPE_PROXY_URL GitHub variable; see Price_Tracker
   # docs/ARCHITECTURE.md -> "Bot Protection / Proxy Routing".
-  SCRAPE_PROXY_URL: "{{ lookup('env', 'SCRAPE_PROXY_URL', default='') }}"
+  SCRAPE_PROXY_URL: "{{ '' if (scrape_attempt_managed | bool) else lookup('env', 'SCRAPE_PROXY_URL', default='') }}"

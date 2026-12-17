@@ -79,7 +79,12 @@ state and the process uses one serialized connection.
   $PROXY_ORCHESTRATOR_TOKEN`.
 - **Admin endpoints** (`/v1/admin/*`, `/status`, `/metrics`):
   `Authorization: Bearer $PROXY_ORCHESTRATOR_ADMIN_TOKEN`.
-- `/health` is unauthenticated and intended for private monitoring only.
+- `/health` is unauthenticated process liveness for private monitoring only.
+- `/ready` is unauthenticated, read-only fleet readiness for private monitors
+  (no node details): HTTP 200 with `{"status":"ready","healthy_nodes":N}` when
+  at least one non-disabled, fresh, last-probe-healthy node exists; HTTP 503
+  with `{"status":"not_ready","healthy_nodes":N}` otherwise. Cooldowns and
+  capacity are ignored because they are scoped/transient.
 - An empty required token produces HTTP 500 with the missing variable name, so
   a misconfigured deployment fails loudly instead of accepting requests.
 

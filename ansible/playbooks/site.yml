@@ -21,6 +21,7 @@
 - import_playbook: hosts/wg-hub.yml
 - import_playbook: hosts/proxy-orchestrator.yml
 - import_playbook: hosts/proxy-nodes.yml
+- import_playbook: hosts/flaresolverr.yml
 - import_playbook: hosts/uptime-kuma.yml
 - import_playbook: hosts/postgres.yml
 - import_playbook: hosts/categorizer.yml

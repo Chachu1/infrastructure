@@ -71,6 +71,8 @@
     app_health_port: 8000
     app_health_check: "systemd"
     app_working_dir: "/opt/carrefour-scraper/current/services/local-scraper"
+    app_requirements: "services/local-scraper/requirements-carrefour.txt"
+    app_archive_paths: ["services/local-scraper", "shared/python", "sql"]
     # Headed scrape under a virtual display; the worker uses BROWSER_HEADLESS=false.
     app_service_exec: "xvfb-run -a /opt/carrefour-scraper/current/venv/bin/python -u worker.py"
     app_browser: true
@@ -93,7 +95,9 @@
       # on 2026-11-16 (600s between tasks, 20-30s page delays, 3600s cooldown).
       # deploy/vars/carrefour-scraper.yml is authoritative and force-renders
       # the env on every app deploy; these keep first-provision parity.
-      SCRAPE_PROXY_URL: "{{ lookup('env', 'SCRAPE_PROXY_URL', default='') }}"
+      SCRAPE_PROXY_URL: "{{ '' if (scrape_attempt_managed | bool) else lookup('env', 'SCRAPE_PROXY_URL', default='') }}"
+      PROXY_ORCHESTRATOR_URL: "http://10.0.0.80:8080"
+      SCRAPE_ATTEMPT_LEASES: "{{ scrape_attempt_leases_enabled }}"
       INTER_TASK_DELAY_SECONDS: "600"
       # Only UAE egresses through the residential proxy; KSA/QA fetch direct,
       # so they keep the pre-Nov-17 180s gap. Unknown countries fall back to 600.
@@ -101,6 +105,8 @@
       BOT_BLOCK_COOLDOWN_SECONDS: "3600"
       CARREFOUR_REQUEST_DELAY_MIN: "20"
       CARREFOUR_REQUEST_DELAY_MAX: "30"
+    app_secrets:
+      PROXY_ORCHESTRATOR_TOKEN: "{{ lookup('env', 'PROXY_ORCHESTRATOR_TOKEN', default='') }}"
     # Second worker on the same LXC: the headed Carrefour PDP fetcher. Secrets
     # (PG_DSN / AWS keys) are added by deploy/vars/carrefour-scraper.yml.
     app_extra_units:
@@ -121,10 +127,14 @@
           PDP_DATA_BUCKET: "price-tracker-data-751626788293-us-east-1"
           MAX_BROWSER_AGE_SECONDS: "3600"
           MAX_PDP_PER_FETCHER: "20"
-          SCRAPE_PROXY_URL: "{{ lookup('env', 'SCRAPE_PROXY_URL', default='') }}"
+          SCRAPE_PROXY_URL: "{{ '' if (scrape_attempt_managed | bool) else lookup('env', 'SCRAPE_PROXY_URL', default='') }}"
+          PROXY_ORCHESTRATOR_URL: "http://10.0.0.80:8080"
+          SCRAPE_ATTEMPT_LEASES: "{{ scrape_attempt_leases_enabled }}"
           PDP_PROXY_COUNTRIES: "UAE"
           # PDP shares the residential exit with Carrefour search + Swas KSA.
           PDP_FETCH_DELAY_SECONDS: "60"
+        env_secrets:
+          PROXY_ORCHESTRATOR_TOKEN: "{{ lookup('env', 'PROXY_ORCHESTRATOR_TOKEN', default='') }}"
   pre_tasks:
     - name: Check distribution is supported
       assert:

@@ -1,0 +1,26 @@
+---
+# flaresolverr - pinned, private shared FlareSolverr LXC (10.0.0.81).
+# Serves local-scraper and enrichment-worker.
+# PVL keeps its own local solver on 127.0.0.1:8191.
+
+flaresolverr_version: "3.5.2"
+flaresolverr_root: /opt/flaresolverr
+flaresolverr_src: "{{ flaresolverr_root }}/src-{{ flaresolverr_version }}"
+flaresolverr_venv: "{{ flaresolverr_root }}/venv-{{ flaresolverr_version }}"
+
+# Bind to the LXC's private address only; there is no public domain/port.
+flaresolverr_bind_host: "10.0.0.81"
+flaresolverr_port: 8191
+flaresolverr_tz: Asia/Riyadh
+flaresolverr_memory_max: ""
+flaresolverr_health_url: "http://{{ flaresolverr_bind_host }}:{{ flaresolverr_port }}/health"
+
+flaresolverr_packages:
+  - chromium
+  - chromium-driver
+  - xvfb
+  - git
+  - python3
+  - python3-venv
+  - python3-pip
+  - ca-certificates

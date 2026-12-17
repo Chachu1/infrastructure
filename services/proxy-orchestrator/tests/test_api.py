@@ -753,6 +753,78 @@ def test_event_retention_prune(app, client, source) -> None:
     assert recent_id in ids
 
 
+def test_ready_reports_aggregate_fleet_health(client, source) -> None:
+    # Empty fleet is not ready.
+    response = client.get("/ready")
+    assert response.status_code == 503
+    assert response.json() == {"status": "not_ready", "healthy_nodes": 0}
+
+    register(client, source, max_slots=1)
+    response = client.get("/ready")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ready", "healthy_nodes": 1}
+    assert "node_id" not in response.json()
+    assert "wg_ip" not in response.json()
+
+    # Capacity exhaustion and cooldowns are transient/scoped: still ready.
+    lease = make_lease_ok(client)
+    response = client.get("/ready")
+    assert response.status_code == 200
+    assert response.json()["healthy_nodes"] == 1
+    response = client.post(
+        "/v1/admin/nodes/node-a/cooldown",
+        headers=admin_headers(),
+        json={
+            "scope": "retailer",
+            "retailer": "carrefour",
+            "country": "UAE",
+            "duration_s": 60,
+        },
+    )
+    assert response.status_code == 200
+    assert client.get("/ready").status_code == 200
+    report(client, lease["lease_id"], "success")
+
+    # Draining removes the node from readiness.
+    response = client.post(
+        "/v1/admin/nodes/node-a/drain",
+        headers=admin_headers(),
+        json={"disabled": True, "reason": "maintenance"},
+    )
+    assert response.status_code == 200
+    assert client.get("/ready").status_code == 503
+    response = client.post(
+        "/v1/admin/nodes/node-a/drain",
+        headers=admin_headers(),
+        json={"disabled": False},
+    )
+    assert response.status_code == 200
+    assert client.get("/ready").status_code == 200
+
+    # Last probe failure removes the node.
+    response = client.post(
+        "/v1/nodes/node-a/heartbeat", json={"proxy_ok": False}
+    )
+    assert response.status_code == 200
+    assert client.get("/ready").status_code == 503
+    response = client.post(
+        "/v1/nodes/node-a/heartbeat", json={"proxy_ok": True}
+    )
+    assert response.status_code == 200
+    assert client.get("/ready").status_code == 200
+
+
+def test_ready_excludes_stale_nodes(client, source, monkeypatch) -> None:
+    register(client, source)
+    assert client.get("/ready").status_code == 200
+
+    future = utcnow() + 1000
+    monkeypatch.setattr(app_module, "utcnow", lambda: future)
+    response = client.get("/ready")
+    assert response.status_code == 503
+    assert response.json() == {"status": "not_ready", "healthy_nodes": 0}
+
+
 def test_health_and_metrics(client, source) -> None:
     register(client, source)
     health = client.get("/health")

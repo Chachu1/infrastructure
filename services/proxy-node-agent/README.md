@@ -20,7 +20,8 @@ token: the orchestrator identifies the node by its WireGuard source address.
 | `PROXY_NODE_WG_IP` | *(required)* | Node's WireGuard IPv4 address |
 | `PROXY_NODE_ORCHESTRATOR_URL` | `http://10.0.0.80:8080` | Private orchestrator base URL |
 | `PROXY_NODE_PROXY_URL` | `socks5://<wg_ip>:1080` | Proxy URL advertised to the orchestrator |
-| `PROXY_NODE_TAGS` | *(empty)* | Comma-separated tags |
+| `PROXY_NODE_TAGS` | *(empty)* | Comma-separated tags (existing `site-*` tags are preserved) |
+| `PROXY_NODE_COUNTRY` | *(empty)* | Optional ISO 3166-1 alpha-2 egress country; adds canonical `country:XX` tag (e.g. `country:AE`) |
 | `PROXY_NODE_MAX_SLOTS` | `1` | Capacity advertised at registration |
 | `PROXY_NODE_WEIGHT` | `1.0` | Selection weight |
 | `PROXY_NODE_VERSION` | `0.1.0` | Runtime version reported in heartbeats |

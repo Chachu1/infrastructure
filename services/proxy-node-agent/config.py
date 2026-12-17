@@ -45,6 +45,13 @@ def _float(env: Mapping[str, str], name: str, default: float) -> float:
         raise ValueError(f"{name} must be a number") from exc
 
 
+def _canonical_country_tag(tag: str) -> str:
+    code = tag.split(":", 1)[1].strip()
+    if not re.fullmatch(r"[A-Za-z]{2}", code):
+        raise ValueError("country tag must use a 2-letter ISO 3166-1 alpha-2 code")
+    return f"country:{code.upper()}"
+
+
 def _tags(env: Mapping[str, str], name: str) -> tuple[str, ...]:
     raw = env.get(name, "")
     cleaned: list[str] = []
@@ -52,11 +59,24 @@ def _tags(env: Mapping[str, str], name: str) -> tuple[str, ...]:
         tag = item.strip()
         if not tag:
             continue
+        if tag.lower().startswith("country:"):
+            tag = _canonical_country_tag(tag)
         if len(tag) > 64:
             raise ValueError(f"{name} entries must be at most 64 characters")
         if tag not in cleaned:
             cleaned.append(tag)
     return tuple(cleaned)
+
+
+def _country_tag(env: Mapping[str, str]) -> str | None:
+    raw = _env(env, "PROXY_NODE_COUNTRY", "")
+    if not raw:
+        return None
+    if not re.fullmatch(r"[A-Za-z]{2}", raw):
+        raise ValueError(
+            "PROXY_NODE_COUNTRY must be a 2-letter ISO 3166-1 alpha-2 code"
+        )
+    return f"country:{raw.upper()}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,12 +153,20 @@ class Settings:
             f"socks5://{wg_ip}:{socks_port}",
         )
 
+        tags = list(_tags(env, "PROXY_NODE_TAGS"))
+        country_tag = _country_tag(env)
+        if country_tag is not None:
+            # Preserve existing site/capability tags and declare one canonical
+            # country tag (replacing any legacy country:* entry).
+            tags = [tag for tag in tags if not tag.startswith("country:")]
+            tags.append(country_tag)
+
         return cls(
             node_id=node_id,
             orchestrator_url=orchestrator_url.rstrip("/"),
             wg_ip=str(address),
             proxy_url=proxy_url,
-            tags=_tags(env, "PROXY_NODE_TAGS"),
+            tags=tuple(tags),
             max_slots=max_slots,
             weight=weight,
             version=_env(env, "PROXY_NODE_VERSION", DEFAULT_VERSION) or DEFAULT_VERSION,

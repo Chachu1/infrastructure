@@ -1,0 +1,28 @@
+[Unit]
+Description=FlareSolverr (private shared instance)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=flaresolverr
+Group=flaresolverr
+WorkingDirectory={{ flaresolverr_src }}/src
+Environment=HOME={{ flaresolverr_root }}
+Environment=LOG_LEVEL=info
+Environment=LOG_HTML=false
+Environment=CAPTCHA_SOLVER=none
+Environment=HEADLESS=true
+Environment=HOST={{ flaresolverr_bind_host }}
+Environment=PORT={{ flaresolverr_port }}
+Environment=TZ={{ flaresolverr_tz }}
+ExecStart={{ flaresolverr_venv }}/bin/python -u flaresolverr.py
+Restart=always
+RestartSec=5
+{% if flaresolverr_memory_max | default('') | length > 0 %}
+MemoryMax={{ flaresolverr_memory_max }}
+{% endif %}
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

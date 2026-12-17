@@ -1,6 +1,17 @@
 ---
 # proxy_node - WireGuard client + danted SOCKS5 listener + Python node agent.
 
+- name: Validate egress country declaration
+  assert:
+    that:
+      - >-
+        (proxy_node_egress_country | default('') | trim | length == 0) or
+        (proxy_node_egress_country | trim | regex_search('^[A-Za-z]{2}$'))
+    fail_msg: >-
+      proxy_node_egress_country must be empty or an ISO 3166-1 alpha-2 code
+      (for example AE). Declare it only after verifying the node's egress.
+    quiet: true
+
 - name: Install WireGuard and base packages
   apt:
     name: "{{ proxy_node_packages }}"

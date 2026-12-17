@@ -36,17 +36,24 @@ app_env_vars:
   # Lulu PDPs also serve a Cloudflare "Attention Required" shell from the
   # datacenter egress; FlareSolverr's residential egress fetches them cleanly.
   PROXY_RETAILERS: "SharafDG,Swas,Emax"
-  FLARESOLVERR_URL: "http://192.168.1.207:8191"
+  # Shared private FlareSolverr LXC (10.0.0.81); SCRAPE_PROXY_URL stays as the
+  # legacy direct-proxy fallback while lease mode is off.
+  FLARESOLVERR_URL: "{{ scrape_attempt_solver_url }}"
   FLARESOLVERR_RETAILERS: "Swas,Lulu"
+  # Proxy orchestrator consumer wiring; leases stay off until the rollout gate
+  # is explicitly enabled.
+  PROXY_ORCHESTRATOR_URL: "http://10.0.0.80:8080"
+  SCRAPE_ATTEMPT_LEASES: "{{ scrape_attempt_leases_enabled }}"
   FLARESOLVERR_MAX_CONCURRENCY: "2"
   FLARESOLVERR_TIMEOUT_MS: "120000"
   JT_POLL_INTERVAL: "15"
   JOB_TRACKER_URL: "http://job-tracker-api:8001"
 app_secrets:
   PG_DSN: "{{ lookup('env', 'PG_DSN') }}"
+  PROXY_ORCHESTRATOR_TOKEN: "{{ lookup('env', 'PROXY_ORCHESTRATOR_TOKEN', default='') }}"
   JOB_TRACKER_API_TOKEN: "{{ lookup('env', 'JOB_TRACKER_API_TOKEN', default='') }}"
   AWS_ACCESS_KEY_ID: "{{ lookup('env', 'ENRICHMENT_WORKER_AWS_ACCESS_KEY_ID', default='') }}"
   AWS_SECRET_ACCESS_KEY: "{{ lookup('env', 'ENRICHMENT_WORKER_AWS_SECRET_ACCESS_KEY', default='') }}"
   OPENROUTER_ENRICHMENT_KEY: "{{ lookup('env', 'OPENROUTER_ENRICHMENT_KEY', default='') }}"
   OPENROUTER_QUALITY_KEY: "{{ lookup('env', 'OPENROUTER_QUALITY_KEY', default='') }}"
-  SCRAPE_PROXY_URL: "{{ lookup('env', 'SCRAPE_PROXY_URL', default='') }}"
+  SCRAPE_PROXY_URL: "{{ '' if (scrape_attempt_managed | bool) else lookup('env', 'SCRAPE_PROXY_URL', default='') }}"

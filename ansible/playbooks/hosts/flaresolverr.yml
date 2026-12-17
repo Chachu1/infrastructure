@@ -1,0 +1,56 @@
+---
+# flaresolverr - pinned, private shared FlareSolverr LXC (10.0.0.81).
+# Serves local-scraper and enrichment-worker.
+# PVL keeps its local solver on 127.0.0.1:8191.
+# Run standalone: ansible-playbook playbooks/hosts/flaresolverr.yml
+
+- name: Bootstrap flaresolverr
+  hosts: flaresolverr
+  gather_facts: false
+  tasks:
+    - name: Wait for SSH
+      wait_for_connection:
+        timeout: 60
+
+    - name: Install Python
+      raw: which python3 || (apt-get update -qq || true; apt-get install -y -qq python3)
+      changed_when: false
+
+    - name: Gather facts
+      setup:
+
+- name: Configure flaresolverr
+  hosts: flaresolverr
+  become: true
+  roles:
+    - flaresolverr
+  post_tasks:
+    - name: Apply pending unit changes
+      meta: flush_handlers
+
+    - name: Verify FlareSolverr health endpoint
+      uri:
+        url: "{{ flaresolverr_health_url }}"
+        status_code: 200
+        timeout: 5
+      register: flaresolverr_health_check
+      retries: 18
+      delay: 5
+      until: flaresolverr_health_check.status == 200
+
+    - name: Inspect listening sockets
+      command: ss -ltnp
+      register: flaresolverr_sockets
+      changed_when: false
+
+    - name: Assert FlareSolverr listens only on its private address
+      assert:
+        that:
+          - "'{{ flaresolverr_bind_host }}:{{ flaresolverr_port }}' in flaresolverr_sockets.stdout"
+          - "'0.0.0.0:{{ flaresolverr_port }}' not in flaresolverr_sockets.stdout"
+          - "'[::]:{{ flaresolverr_port }}' not in flaresolverr_sockets.stdout"
+          - "'*:{{ flaresolverr_port }}' not in flaresolverr_sockets.stdout"
+        fail_msg: >-
+          FlareSolverr must listen on {{ flaresolverr_bind_host }}:{{ flaresolverr_port }}
+          only. Sockets: {{ flaresolverr_sockets.stdout }}
+        quiet: true

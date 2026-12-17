@@ -17,12 +17,20 @@ proxy-orchestrator fleet.
 - `services/proxy-node-agent/` is copied to `/opt/proxy-node-agent/` and run
   by `proxy-node-agent.service` as root (it reads `wg show` for handshake age)
   with `/etc/proxy-node-agent/env` (mode `0600`).
+- Existing `proxy_node_tags` (`site-a`, `site-b`) are preserved. When
+  `proxy_node_egress_country` is declared explicitly (for example
+  `PROXY_NODE_EGRESS_COUNTRY=AE` or `-e proxy_node_egress_country=AE`), the
+  agent advertises the canonical `country:AE` tag alongside those tags. The
+  orchestrator's existing `required_tags` selection filters on that tag; no
+  control-plane change is needed. Leave it unset until the node's egress
+  country is verified — the repo does not prove either live site egresses in a
+  specific country.
 
 ## Commands
 
 ```bash
 ansible-playbook --syntax-check playbooks/hosts/proxy-nodes.yml
-ansible-playbook playbooks/hosts/proxy-nodes.yml
+PROXY_NODE_EGRESS_COUNTRY=AE ansible-playbook playbooks/hosts/proxy-nodes.yml
 ```
 
 Verify from the runner:

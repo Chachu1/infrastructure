@@ -76,7 +76,10 @@ fi
 runuser -u "${APP_USER}" -- bash -c "
   cd '${RELEASE_DIR}' &&
   uv venv venv &&
-  uv pip install --python venv/bin/python -r '${REQS}'
+  uv pip install --python venv/bin/python -r '${REQS}' &&
+  if [ -d shared/python ] && [ -f shared/python/pyproject.toml ]; then
+    uv pip install --python venv/bin/python -e shared/python
+  fi
 "
 
 # 5. Atomic symlink swap (current -> new release).

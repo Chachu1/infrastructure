@@ -1,0 +1,7 @@
+---
+- name: Restart FlareSolverr
+  systemd:
+    name: flaresolverr
+    state: restarted
+    enabled: true
+    daemon_reload: true

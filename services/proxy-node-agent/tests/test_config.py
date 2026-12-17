@@ -34,6 +34,25 @@ def test_from_env_tags_are_trimmed_and_deduplicated() -> None:
     assert settings.tags == ("site-a", "site-b")
 
 
+def test_from_env_country_declares_canonical_tag_and_preserves_tags() -> None:
+    settings = Settings.from_env(
+        base_env(PROXY_NODE_COUNTRY="ae", PROXY_NODE_TAGS="site-a,residential")
+    )
+    assert settings.tags == ("site-a", "residential", "country:AE")
+
+    canonical = Settings.from_env(
+        base_env(PROXY_NODE_COUNTRY="AE", PROXY_NODE_TAGS="site-a,country:ae")
+    )
+    assert canonical.tags == ("site-a", "country:AE")
+
+
+def test_from_env_invalid_country_rejected() -> None:
+    with pytest.raises(ValueError, match="PROXY_NODE_COUNTRY"):
+        Settings.from_env(base_env(PROXY_NODE_COUNTRY="UAE"))
+    with pytest.raises(ValueError, match="ISO 3166"):
+        Settings.from_env(base_env(PROXY_NODE_TAGS="site-a,country:UAE"))
+
+
 def test_from_env_validation_errors() -> None:
     with pytest.raises(ValueError, match="PROXY_NODE_ID is required"):
         Settings.from_env({"PROXY_NODE_WG_IP": "10.10.0.11"})

@@ -14,6 +14,10 @@ proxy_node_hub_public_key_file: /etc/wireguard/hub-public.key
 
 proxy_node_orchestrator_url: "http://10.0.0.80:8080"
 proxy_node_tags: []
+# Egress country declaration, rendered as the canonical country:XX tag.
+# Explicit deploy input only (for example PROXY_NODE_EGRESS_COUNTRY=AE or
+# -e proxy_node_egress_country=AE after verifying the node's public egress).
+proxy_node_egress_country: "{{ lookup('env', 'PROXY_NODE_EGRESS_COUNTRY', default='') }}"
 proxy_node_max_slots: 1
 proxy_node_weight: 1.0
 proxy_node_version: "0.1.0"

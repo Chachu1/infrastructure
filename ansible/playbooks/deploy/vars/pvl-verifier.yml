@@ -37,9 +37,14 @@ app_env_vars:
   PVL_FLARESOLVERR_TIMEOUT_MS: "120000"
   PVL_FLARESOLVERR_WAIT_SECONDS: "2"
   # Proxy pool for retailers where residential egress is enough (SharafDG,
-  # Emax). No-auth SOCKS5: Chromium cannot do SOCKS auth.
-  PVL_PROXY_NODES: "socks5://192.168.1.207:1080"
+  # Emax). No-auth SOCKS5: Chromium cannot do SOCKS auth. Kept as the legacy
+  # fallback while SCRAPE_ATTEMPT_LEASES is off.
+  PVL_PROXY_NODES: "{{ '' if (scrape_attempt_managed | bool) else 'socks5://192.168.1.207:1080' }}"
   PVL_PROXY_RETAILERS: "SharafDG,Emax,Extra"
+  # Proxy orchestrator consumer wiring; leases stay off until the rollout gate
+  # is explicitly enabled. PVL keeps its local FlareSolverr above.
+  PROXY_ORCHESTRATOR_URL: "http://10.0.0.80:8080"
+  SCRAPE_ATTEMPT_LEASES: "{{ scrape_attempt_leases_enabled }}"
   PVL_PROXY_STRATEGY: "sticky"
   PVL_PROXY_FAILOVER: "true"
   PVL_PROXY_COOLDOWN_SECONDS: "300"
@@ -49,6 +54,7 @@ app_env_vars:
   PVL_EXCLUDE_CARREFOUR: "true"
 app_secrets:
   PG_DSN: "{{ lookup('env', 'PG_DSN') }}"
+  PROXY_ORCHESTRATOR_TOKEN: "{{ lookup('env', 'PROXY_ORCHESTRATOR_TOKEN', default='') }}"
   # The evidence bundle (proof PNG + HTML) lives in the screenshots bucket
   # under its allowed prefix, so the screenshot-service principal is used for
   # both the default session and the explicit proof client.

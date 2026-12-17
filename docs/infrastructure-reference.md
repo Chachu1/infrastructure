@@ -102,6 +102,8 @@ in the public path for application services.
 | `10.0.0.74`     |  carrefour-scraper | Carrefour scraper (internal, headed/xvfb) |
 | `10.0.0.75`     |  tailoring-erp  |  tailor.mhlab.me (LXC)             |
 | `10.0.0.76`     |  pvl-verifier   |  PVL price-verification worker (internal, no public port) |
+| `10.0.0.80`     |  proxy-orchestrator | Private proxy control plane (10.0.0.80:8080) |
+| `10.0.0.81`     |  flaresolverr   |  Pinned private shared FlareSolverr (10.0.0.81:8191) |
 | `10.0.0.11-19`  |  —              |  Reserved for web applications     |
 | `10.0.0.21-29`  |  —              |  Reserved for databases            |
 | `10.0.0.30-39`  |  —              |  Reserved for monitoring           |
@@ -145,7 +147,8 @@ Publicly routed services (Cloudflare → gateway Caddy → LXC):
 
 Internal-only services (no public domain): categorizer (61), transform-worker
 (65), local-scraper (68), enrichment-worker (69), pg-backup (71), pdp-enricher
-(73), carrefour-scraper (74), pvl-verifier (76), devapi (78).
+(73), carrefour-scraper (74), pvl-verifier (76), devapi (78),
+proxy-orchestrator (80), flaresolverr (81).
 
 > **`pvl-verifier` (10.0.0.76, VMID 274)** is the PVL price-verification worker
 > (issue #106): it claims `price_verification_jobs`, re-fetches suspicious PDPs

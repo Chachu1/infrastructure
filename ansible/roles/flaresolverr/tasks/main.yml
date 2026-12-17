@@ -1,0 +1,124 @@
+---
+# flaresolverr - Docker-free pinned shared FlareSolverr on a private LXC.
+# Mirrors the PVL local solver setup (Debian chromium + Xvfb + pinned release)
+# but binds to the LXC private address so the app fleet can share it.
+
+- name: Install FlareSolverr OS dependencies
+  apt:
+    name: "{{ flaresolverr_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create FlareSolverr service user
+  user:
+    name: flaresolverr
+    home: "{{ flaresolverr_root }}"
+    shell: /usr/sbin/nologin
+    system: true
+
+- name: Create FlareSolverr root directory
+  file:
+    path: "{{ flaresolverr_root }}"
+    state: directory
+    owner: flaresolverr
+    group: flaresolverr
+    mode: "0755"
+
+# Clone once per pinned version. A failed/interrupted clone leaves no marker,
+# so the next run starts from a clean destination.
+- name: Check the FlareSolverr source marker
+  stat:
+    path: "{{ flaresolverr_root }}/.flaresolverr-{{ flaresolverr_version }}"
+  register: flaresolverr_marker
+
+- name: Remove an incomplete FlareSolverr checkout
+  file:
+    path: "{{ flaresolverr_src }}"
+    state: absent
+  when: not flaresolverr_marker.stat.exists
+
+- name: Clone pinned FlareSolverr release
+  git:
+    repo: https://github.com/FlareSolverr/FlareSolverr.git
+    dest: "{{ flaresolverr_src }}"
+    version: "v{{ flaresolverr_version }}"
+    force: true
+  when: not flaresolverr_marker.stat.exists
+
+- name: Mark the pinned FlareSolverr source as installed
+  copy:
+    dest: "{{ flaresolverr_root }}/.flaresolverr-{{ flaresolverr_version }}"
+    content: "{{ flaresolverr_version }}\n"
+    mode: "0644"
+  when: not flaresolverr_marker.stat.exists
+
+- name: Create FlareSolverr virtualenv
+  command:
+    cmd: "python3 -m venv {{ flaresolverr_venv }}"
+    creates: "{{ flaresolverr_venv }}/bin/python"
+
+- name: Check the FlareSolverr requirements marker
+  stat:
+    path: "{{ flaresolverr_root }}/.requirements-{{ flaresolverr_version }}"
+  register: flaresolverr_requirements_marker
+
+- name: Install FlareSolverr Python requirements
+  command:
+    cmd: "{{ flaresolverr_venv }}/bin/pip install --no-cache-dir -r requirements.txt"
+    chdir: "{{ flaresolverr_src }}"
+  when: not flaresolverr_requirements_marker.stat.exists
+
+- name: Mark FlareSolverr requirements installed
+  copy:
+    dest: "{{ flaresolverr_root }}/.requirements-{{ flaresolverr_version }}"
+    content: "{{ flaresolverr_version }}\n"
+    mode: "0644"
+  when: not flaresolverr_requirements_marker.stat.exists
+
+# FlareSolverr skips its chromedriver download when /app/chromedriver exists,
+# but undetected-chromedriver patches it in place. Copy the Debian driver
+# rather than symlink it and make it writable by the service user.
+- name: Create /app for the chromedriver compatibility copy
+  file:
+    path: /app
+    state: directory
+    mode: "0755"
+
+- name: Check for an old chromedriver symlink
+  stat:
+    path: /app/chromedriver
+    follow: false
+  register: flaresolverr_chromedriver
+
+- name: Remove the old chromedriver symlink
+  file:
+    path: /app/chromedriver
+    state: absent
+  when: flaresolverr_chromedriver.stat.islnk | default(false)
+
+- name: Install the system chromedriver at FlareSolverr's expected path
+  copy:
+    src: /usr/bin/chromedriver
+    dest: /app/chromedriver
+    remote_src: true
+    mode: "0755"
+    owner: flaresolverr
+    group: flaresolverr
+
+- name: Render FlareSolverr systemd unit
+  template:
+    src: flaresolverr.service.j2
+    dest: /etc/systemd/system/flaresolverr.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart FlareSolverr
+
+- name: Enable and start FlareSolverr
+  systemd:
+    name: flaresolverr
+    enabled: true
+    state: started
+    daemon_reload: true
+

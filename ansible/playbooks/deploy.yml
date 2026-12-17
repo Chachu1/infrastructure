@@ -184,9 +184,10 @@
               exit 1
             fi
             uv pip install --python venv/bin/python -r "$REQS"
-            # Install shared lib if present and not already installed via requirements
+            # Install the editable shared library when the release exports it.
+            # Top-level price_tracker.* imports require this to succeed.
             if [ -d shared/python ] && [ -f shared/python/pyproject.toml ]; then
-              uv pip install --python venv/bin/python -e shared/python || true
+              uv pip install --python venv/bin/python -e shared/python
             fi
           when: not release_venv_stat.stat.exists and (app_runtime | default('python')) == 'python'
           become: true

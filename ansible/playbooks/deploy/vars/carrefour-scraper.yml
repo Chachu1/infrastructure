@@ -80,7 +80,11 @@ app_env_vars:
   # while no better residential egress was available. The Chromium pin lives in
   # requirements-carrefour.txt (patchright 1.61.2 -> Chromium 1228 / Chrome 149);
   # newer builds are rejected by Carrefour UAE's Akamai rules.
-  SCRAPE_PROXY_URL: "{{ lookup('env', 'SCRAPE_PROXY_URL', default='') }}"
+  SCRAPE_PROXY_URL: "{{ '' if (scrape_attempt_managed | bool) else lookup('env', 'SCRAPE_PROXY_URL', default='') }}"
+  # Proxy orchestrator consumer wiring; leases stay off until the rollout gate
+  # is explicitly enabled.
+  PROXY_ORCHESTRATOR_URL: "http://10.0.0.80:8080"
+  SCRAPE_ATTEMPT_LEASES: "{{ scrape_attempt_leases_enabled }}"
   INTER_TASK_DELAY_SECONDS: "600"
   # Only UAE egresses through the residential proxy; KSA/QA fetch direct, so
   # they keep the pre-Nov-17 180s gap. Unknown countries fall back to 600.
@@ -108,16 +112,20 @@ app_extra_units:
       PDP_DATA_BUCKET: "price-tracker-data-751626788293-us-east-1"
       MAX_BROWSER_AGE_SECONDS: "3600"
       MAX_PDP_PER_FETCHER: "20"
-      SCRAPE_PROXY_URL: "{{ lookup('env', 'SCRAPE_PROXY_URL', default='') }}"
+      SCRAPE_PROXY_URL: "{{ '' if (scrape_attempt_managed | bool) else lookup('env', 'SCRAPE_PROXY_URL', default='') }}"
+      PROXY_ORCHESTRATOR_URL: "http://10.0.0.80:8080"
+      SCRAPE_ATTEMPT_LEASES: "{{ scrape_attempt_leases_enabled }}"
       PDP_PROXY_COUNTRIES: "UAE"
       # PDP shares the residential exit with Carrefour search + Swas KSA.
       PDP_FETCH_DELAY_SECONDS: "60"
     env_secrets:
       PG_DSN: "{{ lookup('env', 'PG_DSN') }}"
+      PROXY_ORCHESTRATOR_TOKEN: "{{ lookup('env', 'PROXY_ORCHESTRATOR_TOKEN', default='') }}"
       AWS_ACCESS_KEY_ID: "{{ lookup('env', 'LOCAL_SCRAPER_AWS_ACCESS_KEY_ID', default='') }}"
       AWS_SECRET_ACCESS_KEY: "{{ lookup('env', 'LOCAL_SCRAPER_AWS_SECRET_ACCESS_KEY', default='') }}"
 app_secrets:
   PG_DSN: "{{ lookup('env', 'PG_DSN') }}"
+  PROXY_ORCHESTRATOR_TOKEN: "{{ lookup('env', 'PROXY_ORCHESTRATOR_TOKEN', default='') }}"
   JOB_TRACKER_API_TOKEN: "{{ lookup('env', 'JOB_TRACKER_API_TOKEN', default='') }}"
   AWS_ACCESS_KEY_ID: "{{ lookup('env', 'LOCAL_SCRAPER_AWS_ACCESS_KEY_ID', default='') }}"
   AWS_SECRET_ACCESS_KEY: "{{ lookup('env', 'LOCAL_SCRAPER_AWS_SECRET_ACCESS_KEY', default='') }}"

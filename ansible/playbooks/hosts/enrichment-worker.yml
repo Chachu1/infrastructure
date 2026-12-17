@@ -65,8 +65,13 @@
       AWS_DEFAULT_REGION: "us-east-1"
       AWS_REGION: "us-east-1"
       PDP_DATA_BUCKET: "price-tracker-data-751626788293-us-east-1"
+      FLARESOLVERR_URL: "{{ scrape_attempt_solver_url }}"
+      PROXY_ORCHESTRATOR_URL: "http://10.0.0.80:8080"
+      SCRAPE_ATTEMPT_LEASES: "{{ scrape_attempt_leases_enabled }}"
       JT_POLL_INTERVAL: "15"
       JOB_TRACKER_URL: "http://job-tracker-api:8001"
+    app_secrets:
+      PROXY_ORCHESTRATOR_TOKEN: "{{ lookup('env', 'PROXY_ORCHESTRATOR_TOKEN', default='') }}"
   pre_tasks:
     - name: Check distribution is supported
       assert:

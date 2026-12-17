@@ -103,6 +103,10 @@ jobs:
           OPENROUTER_MATCHER_KEY: ${{ secrets.OPENROUTER_MATCHER_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           SCRAPE_PROXY_URL: ${{ vars.SCRAPE_PROXY_URL || secrets.SCRAPE_PROXY_URL }}
+          # Consumer-only token for proxy-lease mode (never the admin token).
+          PROXY_ORCHESTRATOR_TOKEN: ${{ secrets.PROXY_ORCHESTRATOR_TOKEN }}
+          # Opt-in canary gate; unset/empty keeps lease mode off.
+          SCRAPE_ATTEMPT_LEASE_SERVICES: ${{ vars.SCRAPE_ATTEMPT_LEASE_SERVICES || '' }}
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           # Least-privilege AWS credentials, scoped per service (deploy/vars/*.yml).
           LOCAL_SCRAPER_AWS_ACCESS_KEY_ID: ${{ secrets.LOCAL_SCRAPER_AWS_ACCESS_KEY_ID }}

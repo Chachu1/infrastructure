@@ -1,0 +1,11 @@
+---
+# Keep the rollout sticky across routine app deploys, with one switch per host.
+scrape_attempt_leases_enabled: >-
+  {{ '1' if inventory_hostname in
+     (lookup('env', 'SCRAPE_ATTEMPT_LEASE_SERVICES', default='').split(',')
+      | map('trim') | list)
+     else '0' }}
+scrape_attempt_managed: "{{ (scrape_attempt_leases_enabled | string) == '1' }}"
+scrape_attempt_solver_url: >-
+  {{ 'http://10.0.0.81:8191' if (scrape_attempt_managed | bool)
+     else 'http://192.168.1.207:8191' }}

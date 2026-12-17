@@ -1,3 +1,6 @@
 ---
 proxy_node_tags:
   - site-a
+# Gate: no repository evidence establishes this node's egress country.
+# Declare proxy_node_egress_country explicitly (e.g. "AE") only after verifying
+# its public egress; do not assume country:AE.

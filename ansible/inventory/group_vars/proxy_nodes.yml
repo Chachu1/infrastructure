@@ -3,3 +3,8 @@
 proxy_node_orchestrator_url: "http://10.0.0.80:8080"
 proxy_node_max_slots: 1
 proxy_node_weight: 1.0
+# Egress-country gate: empty by default because the repo does not establish
+# the public egress country for either live node. Set explicitly per deploy
+# (PROXY_NODE_EGRESS_COUNTRY=AE or host_vars proxy_node_egress_country) after
+# verifying the node's actual egress country.
+proxy_node_egress_country: "{{ lookup('env', 'PROXY_NODE_EGRESS_COUNTRY', default='') }}"
