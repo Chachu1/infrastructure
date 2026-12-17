@@ -108,10 +108,13 @@
         iptables -t nat -A PREROUTING -i eno1 -p tcp --dport 80 -j DNAT --to-destination {{ gateway_ip }}:80
       iptables -t nat -C PREROUTING -i eno1 -p tcp --dport 443 -j DNAT --to-destination {{ gateway_ip }}:443 2>/dev/null || \
         iptables -t nat -A PREROUTING -i eno1 -p tcp --dport 443 -j DNAT --to-destination {{ gateway_ip }}:443
-      # Retire the old gateway/home WireGuard DNAT on UDP {{ wg_hub_port }};
-      # this public port now belongs to the proxy hub.
-      while iptables -t nat -C PREROUTING -i eno1 -p udp --dport {{ wg_hub_port }} -j DNAT --to-destination {{ gateway_ip }}:{{ wg_hub_port }} 2>/dev/null; do
-        iptables -t nat -D PREROUTING -i eno1 -p udp --dport {{ wg_hub_port }} -j DNAT --to-destination {{ gateway_ip }}:{{ wg_hub_port }}
+      # Retire any old gateway/home WireGuard DNAT on UDP {{ wg_hub_port }},
+      # including legacy destination-IP-matched rules; this public port now
+      # belongs to the proxy hub.
+      while true; do
+        line_num=$(iptables -t nat -L PREROUTING --line-numbers -n | awk -v p="{{ wg_hub_port }}" -v gw="{{ gateway_ip }}" '$0 ~ ("dpt:" p) && $0 ~ ("to:" gw ":" p) {print $1; exit}')
+        [ -z "$line_num" ] && break
+        iptables -t nat -D PREROUTING "$line_num"
       done
       # WireGuard hub for proxy nodes: the only public port for the
       # proxy-orchestrator stack. The Hetzner cloud firewall allows UDP
