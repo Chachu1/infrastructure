@@ -8,7 +8,9 @@ CFG = Path("/etc/headscale/config.yaml")
 SERVER_URL = {{ headscale_server_url | to_json }}
 LISTEN_ADDR = {{ headscale_listen_addr | to_json }}
 TRUSTED_PROXIES = {{ headscale_trusted_proxies | to_json }}
-DERP_IPV4 = {{ headscale_derp_ipv4 | to_json }}
+# No literal IPv4 for the embedded DERP node: clients resolve the hostname.
+# External nodes reach the public IP through DNS; nodes on germany1's vmbr1
+# reach the gateway Caddy at 10.0.0.10 via /etc/hosts (no hairpin NAT).
 STUN_LISTEN_ADDR = {{ headscale_stun_listen_addr | to_json }}
 POLICY_PATH = {{ headscale_policy_path | to_json }}
 BASE_DOMAIN = {{ headscale_dns_base_domain | to_json }}
@@ -51,7 +53,8 @@ while i < len(lines):
     if section == "derp" and re.match(r"^\s+stun_listen_addr:\s+", line):
         out.append(set_line(line, re.sub(r"stun_listen_addr:\s+.*$", f'stun_listen_addr: "{STUN_LISTEN_ADDR}"', line))); i += 1; continue
     if section == "derp" and re.match(r"^\s+ipv4:\s+", line):
-        out.append(set_line(line, re.sub(r"ipv4:\s+.*$", f"ipv4: {DERP_IPV4}", line))); i += 1; continue
+        # Drop the literal IPv4 (breaks internal nodes by hairpin NAT).
+        changed += 1; i += 1; continue
     if section == "derp" and re.match(r"^\s+ipv6:\s+2001:db8::1$", line):
         changed += 1; i += 1; continue
     if section == "policy" and re.match(r"^\s+path:\s+", line):
