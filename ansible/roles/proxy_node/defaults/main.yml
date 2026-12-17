@@ -7,7 +7,7 @@ proxy_node_wg_interface: wg0
 proxy_node_wg_config_dir: /etc/wireguard
 proxy_node_wg_config: "{{ proxy_node_wg_config_dir }}/{{ proxy_node_wg_interface }}.conf"
 proxy_node_wg_key_file: "{{ proxy_node_wg_config_dir }}/{{ proxy_node_wg_interface }}.key"
-proxy_node_wg_endpoint: "wg.mhlab.me:51821"
+proxy_node_wg_endpoint: "wg.mhlab.me:51820"
 proxy_node_wg_allowed_ips: "10.0.0.0/24,10.10.0.0/24"
 proxy_node_hub_peers_dir: /etc/wireguard/peers.d
 proxy_node_hub_public_key_file: /etc/wireguard/hub-public.key

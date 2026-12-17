@@ -26,7 +26,7 @@ The deploy workflow injects both into the Ansible environment; the orchestrator 
 
 ### Hetzner cloud firewall
 
-If a Hetzner firewall is attached to `168.119.81.167`, allow **inbound UDP `51821`**. This is the only public port for the proxy stack.
+If a Hetzner firewall is attached to `168.119.81.167`, allow **inbound UDP `51820`**. This is the only public port for the proxy stack.
 
 ### DNS
 
@@ -44,7 +44,7 @@ dig +short wg.mhlab.me
 Merge the branch to `main` (or run the `Deploy` workflow manually). The pipeline:
 
 1. Terraform creates `wg-hub` (`281`), `proxy-orchestrator` (`282`) and the (still unconfigured) `flaresolverr` LXC (`283`), the DNS record, and regenerates the inventory.
-2. Ansible applies `proxmox_host` (UDP `51821` DNAT + `10.10.0.0/24` route), then `wg-hub`, then `proxy-orchestrator`.
+2. Ansible applies `proxmox_host` (UDP `51820` DNAT + `10.10.0.0/24` route), then `wg-hub`, then `proxy-orchestrator`.
 
 ---
 
@@ -56,7 +56,7 @@ ssh root@10.0.0.5
 wg show
 # interface: wg0
 #   public key: ...
-#   listening port: 51821
+#   listening port: 51820
 
 ip -4 addr show wg0
 # inet 10.10.0.1/24
@@ -72,10 +72,10 @@ On the Proxmox host:
 ```bash
 ip route | grep 10.10.0.0/24
 # 10.10.0.0/24 via 10.0.0.5
-iptables -t nat -S PREROUTING | grep 51821
+iptables -t nat -S PREROUTING | grep 51820
 ```
 
-External scan: only `51821/udp` should be reachable on `168.119.81.167`; `8080`, `1080`, `8191`, `22` must not be.
+External scan: only `51820/udp` should be reachable on `168.119.81.167`; `8080`, `1080`, `8191`, `22` must not be.
 
 ---
 
@@ -118,7 +118,7 @@ curl -sS http://10.0.0.80:8080/health
 
 This proves:
 
-- The public UDP `51821` DNAT works.
+- The public UDP `51820` DNAT works.
 - The hub forwards `10.10.0.0/24` ↔ `10.0.0.0/24` without NAT.
 - The Proxmox route delivers node traffic to the app fleet.
 

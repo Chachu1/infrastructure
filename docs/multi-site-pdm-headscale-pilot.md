@@ -36,9 +36,10 @@ The nodes stay **standalone**: no corosync cluster, no Ceph, no shared storage.
 
 Existing paths still in place during the pilot:
 
-- UniFi WireGuard tunnel (`192.168.1.0/24` <-> `10.0.0.0/24` via gateway LXC).
-  Keep until the tailnet path has soaked.
-- Proxy WireGuard hub (`10.10.0.0/24`, UDP 51821) from the proxy-orchestrator
+- Old UniFi/gateway WireGuard tunnel (`192.168.1.0/24` <-> `10.0.0.0/24` via
+  gateway LXC): retired 2026-12-17. Public UDP `51820` now belongs to the
+  proxy hub.
+- Proxy WireGuard hub (`10.10.0.0/24`, UDP 51820) from the proxy-orchestrator
   work. Unrelated to Headscale (`100.64.0.0/10`); they coexist.
 
 ## Headscale

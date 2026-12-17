@@ -5,11 +5,11 @@ private_subnet: "10.0.0.0/24"
 gateway_ip: "10.0.0.10"
 
 # Private WireGuard hub for proxy nodes (see PRD proxy-orchestrator).
-# The Proxmox host DNATs public UDP 51821 to wg_hub_ip and routes the
+# The Proxmox host DNATs public UDP 51820 to wg_hub_ip and routes the
 # WireGuard subnet through the hub LXC.
 wg_hub_ip: "10.0.0.5"
 wg_hub_subnet: "10.10.0.0/24"
-wg_hub_port: 51821
+wg_hub_port: 51820
 
 # Multi-site management pilot: Headscale/PDM/PBS VMs on germany1 and the
 # tailnet overlay range. See docs/multi-site-pdm-headscale-pilot.md.

@@ -1,5 +1,7 @@
 ---
-# gateway - Caddy reverse proxy, WireGuard VPN, CoreDNS, nftables firewall
+# gateway - Caddy reverse proxy, CoreDNS, nftables firewall
+# The old gateway/home WireGuard client (UDP 51820) is retired; UDP 51820 now
+# belongs to the proxy hub on wg-hub.
 # Run standalone: ansible-playbook playbooks/hosts/gateway.yml
 
 - name: Bootstrap gateway
@@ -21,9 +23,24 @@
   hosts: gateway
   vars_files:
     - ../../inventory/group_vars/gateway_services.yml
+  pre_tasks:
+    - name: Stop and disable the retired gateway WireGuard tunnel
+      systemd:
+        name: wg-quick@wg0
+        state: stopped
+        enabled: false
+      failed_when: false
+
+    - name: Remove retired gateway WireGuard client files
+      file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/wireguard/wg0.conf
+        - /etc/cron.d/wireguard-dns-check
+        - /usr/local/bin/wireguard-dns-check.sh
   roles:
     - common
     - gateway_network
     - caddy
-    - wireguard
     - dns

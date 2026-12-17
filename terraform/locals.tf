@@ -264,7 +264,7 @@ locals {
     }
 
     # ── Proxy orchestrator stack (PRD proxy-orchestrator) ─────────────────
-    # Private WireGuard hub. The Proxmox host DNATs UDP 51821 to this LXC and
+    # Private WireGuard hub. The Proxmox host DNATs UDP 51820 to this LXC and
     # routes 10.10.0.0/24 via it (see ansible/roles/proxmox_host).
     #
     # `proxmox_virtual_environment_container.app` does not set `unprivileged`,
