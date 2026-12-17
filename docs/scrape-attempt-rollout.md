@@ -17,7 +17,7 @@ private shared FlareSolverr LXC. Consumer library/worker rollout lives in
 | Service env (first provision) | `ansible/playbooks/hosts/<service>.yml` `app_env_vars` | mirrors non-secret deploy vars; `site.yml` does not overwrite existing env |
 | Release archive + shared library | `app_archive_paths: ["services/local-scraper", "shared/python", "sql"]` in both local-scraper and Carrefour deploy vars/host playbooks | `playbooks/deploy.yml` and generated `deploy-*.sh` build the venv and run `uv pip install -e shared/python` |
 | Orchestrator readiness/liveness | `services/proxy-orchestrator/app.py` (`/health` liveness, `/ready` fleet readiness) | private monitoring only |
-| Old solver endpoint | `configs/flaresolverr/` (`192.168.1.207:8191`) | retired route; only retained in flag-off configuration during rollout |
+| Old solver endpoint | `configs/flaresolverr/` | retired; local Compose fixture only (loopback bind) |
 
 ### Consumer env wiring
 
@@ -28,9 +28,9 @@ private shared FlareSolverr LXC. Consumer library/worker rollout lives in
 - `SCRAPE_ATTEMPT_LEASES` — opt-in gate read by the Price_Tracker shared
   library; only the exact value `1` enables lease mode. GitHub repository
   variable `SCRAPE_ATTEMPT_LEASE_SERVICES` is a comma-separated list of enabled
-  service names, initially empty. Each service keeps its setting across
-  routine redeploys. A manual `deploy.yml` run can override that service
-  with `-e scrape_attempt_leases_enabled=1`.
+  service names. Each service keeps its setting across routine redeploys. A
+  manual `deploy.yml` run can override that service with
+  `-e scrape_attempt_leases_enabled=1`.
 
 | Service | Solver URL in managed mode | Orchestrator env | Flag-off setting |
 |---|---|---|---|
@@ -52,10 +52,11 @@ one canonical `country:XX` tag from `PROXY_NODE_COUNTRY`, preserving existing
 `site-a`/`site-b` tags. Existing orchestrator `required_tags` filtering handles
 selection; no orchestrator schema/API change is needed.
 
-**Gate:** the repository does not contain evidence that both live proxy sites
-(`proxy-a` at Site A and `proxy-b` at Site B) egress in the UAE (`AE`).
-Therefore live host_vars do **not** declare `country:AE` by default. After
-verifying each node's actual public egress country, declare it explicitly:
+**Live declarations (2026-12-17):** `proxy-a` egresses at `86.97.97.149`
+and `proxy-b` at `86.97.52.182`; both resolve to Dubai, AE. Both host_vars
+declare `proxy_node_egress_country: "AE"`, and the orchestrator advertises
+`country:AE` alongside `site-a`/`site-b`. Verify public egress before
+declaring the country for any new or relocated node:
 
 ```bash
 # explicit all-node deploy input
@@ -70,8 +71,9 @@ curl -sS -H "Authorization: Bearer $PROXY_ORCHESTRATOR_ADMIN_TOKEN" \
   http://10.0.0.80:8080/v1/admin/status | jq '.nodes[] | {node_id, tags, status, proxy_ok}'
 ```
 
-Until that gate is satisfied, requesting `required_tags=["country:AE"]` will
-return `no_healthy_nodes`/no matching node; keep `SCRAPE_ATTEMPT_LEASES` off.
+If the tag is missing, a request with `required_tags=["country:AE"]` gets
+`no_healthy_nodes`/no matching node and the worker defers instead of falling
+back to direct egress.
 
 ## FlareSolverr v3.5.2 proxy note
 
@@ -85,8 +87,9 @@ and a controlled SOCKS fixture:
 
 Use `socks5://` lease URLs for FlareSolverr (nodes already advertise
 `socks5://`), and the worker library normalizes browser/solver proxy URLs to
-`socks5`. A **live egress canary is still required** before enabling lease mode
-in production.
+`socks5`. Live runtime canaries on 2026-12-17 verified the shared solver's
+proxied requests returned the leased node IP from local-scraper and
+enrichment-worker.
 
 ## Canary runbook
 
@@ -98,21 +101,21 @@ in production.
    ```
    Confirm it listens only on `10.0.0.81:8191` and is not publicly reachable.
 2. **Verify node egress country** and apply the explicit country declaration
-   (see gate above). Confirm `/ready` stays 200 and nodes report `proxy_ok`.
+   for any new node (see above). Confirm `/ready` stays 200 and nodes report
+   `proxy_ok`.
 3. **Deploy the app and prerequisites.** Deploy the Job Tracker deferral
    endpoint before enabling any LXC worker. Apply Price Tracker's
-   `sql/082_pdp_scrape_deferral.sql` before enabling a PDP worker.
-   Leave `SCRAPE_ATTEMPT_LEASE_SERVICES`
-   empty while staging. Smoke-test the shared solver with a leased SOCKS5 exit
-   from an app LXC and confirm no admin token enters a consumer env file.
-4. **Canary one service at a time.** Start with `pvl-verifier` in the repository
-   list. After it passes, add `local-scraper`, `enrichment-worker`, and
-   `carrefour-scraper` in order. Check leases and outcomes in `/v1/admin/status`
-   or `/metrics`, verify the observed egress for real jobs, and confirm the lease
-   returns after each attempt.
+   `sql/082_pdp_scrape_deferral.sql` before enabling a PDP worker. Confirm no
+   admin token enters a consumer env file.
+4. **Canary one service at a time.** Start with `pvl-verifier`, then
+   `local-scraper`, `enrichment-worker`, and `carrefour-scraper`. Check leases
+   and outcomes in `/v1/admin/status` or `/metrics`, verify observed egress for
+   real jobs, and confirm the lease returns after each attempt.
+   **Activated 2026-12-17:** `SCRAPE_ATTEMPT_LEASE_SERVICES` lists all four
+   services; all were deployed and runtime-canaried in that order.
 5. **If a canary fails, pause the affected work** or redeploy a verified
-   reachable configuration. Turning off the gate only restores the previous
-   configuration; the home-LAN endpoint is unreachable from Germany.
+   reachable configuration. The home-LAN endpoint is retired and unreachable
+   from Germany, so turning the gate off is not a network rollback.
 
 ## Orchestrator readiness (`/ready`)
 
