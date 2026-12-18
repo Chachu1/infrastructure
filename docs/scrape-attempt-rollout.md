@@ -37,7 +37,7 @@ private shared FlareSolverr LXC. Consumer library/worker rollout lives in
 | `pvl-verifier` | local `PVL_FLARESOLVERR_URL=http://127.0.0.1:8191` | URL + consumer token + leases | `PVL_PROXY_NODES=socks5://192.168.1.207:1080` |
 | `local-scraper` | shared `FLARESOLVERR_URL=http://10.0.0.81:8191` | URL + consumer token + leases | `SCRAPE_PROXY_URL` secret |
 | `enrichment-worker` | shared `FLARESOLVERR_URL=http://10.0.0.81:8191` | URL + consumer token + leases | `SCRAPE_PROXY_URL`, `PROXY_RETAILERS` |
-| `carrefour-scraper` (both `carrefour-scraper` and `carrefour-pdp` units) | none; headed Chromium | URL + consumer token + leases on **both units** | `SCRAPE_PROXY_URL` |
+| `carrefour-scraper` (all three `carrefour-scraper`, `carrefour-scraper-2`, `carrefour-pdp` units) | none; headed Chromium | URL + consumer token + leases on **all three units** | `SCRAPE_PROXY_URL` |
 
 Swas and Lulu switch solver URL in the same deploy that enables leases. This
 avoids routing them through Germany without the required residential exit.

@@ -79,7 +79,7 @@
     app_restart: always
     app_memory_high: "2G"
     app_memory_max: "3G"
-    app_env_vars:
+    app_env_vars: &carrefour_search_env
       APP_ENV: production
       AWS_DEFAULT_REGION: "us-east-1"
       JT_POLL_INTERVAL: "15"
@@ -105,11 +105,24 @@
       BOT_BLOCK_COOLDOWN_SECONDS: "3600"
       CARREFOUR_REQUEST_DELAY_MIN: "20"
       CARREFOUR_REQUEST_DELAY_MAX: "30"
-    app_secrets:
+    app_secrets: &carrefour_search_secrets
+      PG_DSN: "{{ lookup('env', 'PG_DSN') }}"
       PROXY_ORCHESTRATOR_TOKEN: "{{ lookup('env', 'PROXY_ORCHESTRATOR_TOKEN', default='') }}"
-    # Second worker on the same LXC: the headed Carrefour PDP fetcher. Secrets
-    # (PG_DSN / AWS keys) are added by deploy/vars/carrefour-scraper.yml.
+      JOB_TRACKER_API_TOKEN: "{{ lookup('env', 'JOB_TRACKER_API_TOKEN', default='') }}"
+      AWS_ACCESS_KEY_ID: "{{ lookup('env', 'LOCAL_SCRAPER_AWS_ACCESS_KEY_ID', default='') }}"
+      AWS_SECRET_ACCESS_KEY: "{{ lookup('env', 'LOCAL_SCRAPER_AWS_SECRET_ACCESS_KEY', default='') }}"
+    # Extra workers on the same LXC: a second headed search worker (two leased
+    # AE exits for UAE max_concurrent=2) and the headed Carrefour PDP fetcher.
     app_extra_units:
+      - name: carrefour-scraper-2
+        description: "Carrefour search scrape worker #2 (headed)"
+        working_dir: "/opt/carrefour-scraper/current/services/local-scraper"
+        exec: "xvfb-run -a /opt/carrefour-scraper/current/venv/bin/python -u worker.py"
+        restart: always
+        memory_high: "2G"
+        memory_max: "3G"
+        env: *carrefour_search_env
+        env_secrets: *carrefour_search_secrets
       - name: carrefour-pdp
         description: "Carrefour PDP fetch worker (headed)"
         working_dir: "/opt/carrefour-scraper/current/services/local-scraper"
@@ -133,8 +146,7 @@
           PDP_PROXY_COUNTRIES: "UAE"
           # PDP shares the residential exit with Carrefour search + Swas KSA.
           PDP_FETCH_DELAY_SECONDS: "60"
-        env_secrets:
-          PROXY_ORCHESTRATOR_TOKEN: "{{ lookup('env', 'PROXY_ORCHESTRATOR_TOKEN', default='') }}"
+        env_secrets: *carrefour_search_secrets
   pre_tasks:
     - name: Check distribution is supported
       assert:

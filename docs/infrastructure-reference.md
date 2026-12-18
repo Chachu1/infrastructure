@@ -163,7 +163,10 @@ proxy-orchestrator (80), flaresolverr (81).
 > from `Chachu1/Price_Tracker` but is provisioned separately because Carrefour's
 > Akamai protection requires a **headed** browser under `xvfb-run`
 > (`BROWSER_HEADLESS=false`) and its own queue
-> (`price-tracker-carrefour-scrape-queue`). Its AWS keys come from this repo's
+> (`price-tracker-carrefour-scrape-queue`). It runs two headed search workers
+> (`carrefour-scraper` + `carrefour-scraper-2`, for UAE `max_concurrent=2`
+> across two leased AE exits) and the `carrefour-pdp` fetcher. Its AWS keys
+> come from this repo's
 > `LOCAL_SCRAPER_AWS_*` secrets (IAM user `pt-coolify`). See
 > `.agents/playbooks/carrefour-scraper.md` in Price_Tracker.
 > The deploy allowlist lives in `.github/workflows/deploy-app.yml`

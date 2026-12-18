@@ -8,9 +8,9 @@ Provisions the pinned, private shared FlareSolverr instance on LXC
   systemd with Debian `chromium`/`chromium-driver` + Xvfb (no Docker).
 - Binds only to the private LXC address `10.0.0.81:8191`; there is no public
   domain or port. App LXCs reach it over the `10.0.0.0/24` bridge.
-- Consumers: `local-scraper`, `enrichment-worker`, and both
-  `carrefour-scraper` units (`carrefour-scraper` + `carrefour-pdp`) via
-  `FLARESOLVERR_URL=http://10.0.0.81:8191`.
+- Consumers: `local-scraper`, `enrichment-worker`, and all
+  `carrefour-scraper` units (`carrefour-scraper`, `carrefour-scraper-2`,
+  `carrefour-pdp`) via `FLARESOLVERR_URL=http://10.0.0.81:8191`.
 - `pvl-verifier` keeps its own local solver on `127.0.0.1:8191`
   (`PVL_FLARESOLVERR_URL`) and is intentionally not pointed here.
 
