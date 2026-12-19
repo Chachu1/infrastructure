@@ -1,0 +1,37 @@
+---
+# Runs on the Postgres LXC (10.0.0.20, host `postgres`). Creates the dedicated
+# Temporal role and two separate stores; does not touch the Price Tracker DB
+# (`postgres`). Safe to re-run (role/DB creation is conditional; password is
+# kept in sync with the deploy secret).
+
+- name: Require the Temporal Postgres password
+  assert:
+    that:
+      - temporal_postgres_password | length > 0
+    fail_msg: "TEMPORAL_POSTGRES_PASSWORD must be set before creating Temporal stores."
+    quiet: true
+
+- name: Ensure Temporal Postgres role and separate stores
+  become: true
+  become_user: postgres
+  shell: |
+    set -euo pipefail
+    psql -v ON_ERROR_STOP=1 -v pw="$TEMPORAL_PG_PASSWORD" -d postgres <<'SQL'
+    SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', '{{ temporal_postgres_user }}', :'pw')
+    WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{{ temporal_postgres_user }}') \gexec
+    SELECT format('ALTER ROLE %I WITH LOGIN PASSWORD %L', '{{ temporal_postgres_user }}', :'pw') \gexec
+    SELECT format('CREATE DATABASE %I OWNER %I ENCODING ''UTF8''', '{{ temporal_postgres_db }}', '{{ temporal_postgres_user }}')
+    WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = '{{ temporal_postgres_db }}') \gexec
+    SELECT format('ALTER DATABASE %I OWNER TO %I', '{{ temporal_postgres_db }}', '{{ temporal_postgres_user }}') \gexec
+    SELECT format('GRANT ALL PRIVILEGES ON DATABASE %I TO %I', '{{ temporal_postgres_db }}', '{{ temporal_postgres_user }}') \gexec
+    SELECT format('CREATE DATABASE %I OWNER %I ENCODING ''UTF8''', '{{ temporal_postgres_visibility_db }}', '{{ temporal_postgres_user }}')
+    WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = '{{ temporal_postgres_visibility_db }}') \gexec
+    SELECT format('ALTER DATABASE %I OWNER TO %I', '{{ temporal_postgres_visibility_db }}', '{{ temporal_postgres_user }}') \gexec
+    SELECT format('GRANT ALL PRIVILEGES ON DATABASE %I TO %I', '{{ temporal_postgres_visibility_db }}', '{{ temporal_postgres_user }}') \gexec
+    SQL
+  args:
+    executable: /bin/bash
+  environment:
+    TEMPORAL_PG_PASSWORD: "{{ temporal_postgres_password }}"
+  changed_when: false
+  no_log: true

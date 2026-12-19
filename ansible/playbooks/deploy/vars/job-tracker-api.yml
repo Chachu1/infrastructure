@@ -53,9 +53,14 @@ app_env_vars:
   # Don't hand a terminal run to the matcher in the same breath; the scrape
   # finalisation and the last task report are separate transactions.
   MATCHER_V3_MIN_RUN_AGE_SECONDS: "120"
+  # Guarded ops-router force-complete endpoint switch (default off; must
+  # match the ops-router flag).
+  OPS_ROUTER_FORCE_COMPLETE_ENABLED: "{{ lookup('env', 'OPS_ROUTER_FORCE_COMPLETE_ENABLED', default='false') }}"
 app_secrets:
   PG_DSN: "{{ lookup('env', 'PG_DSN') }}"
   API_BEARER_TOKEN: "{{ lookup('env', 'JOB_TRACKER_API_TOKEN', default='') }}"
   AWS_ACCESS_KEY_ID: "{{ lookup('env', 'JOB_TRACKER_API_AWS_ACCESS_KEY_ID', default='') }}"
   AWS_SECRET_ACCESS_KEY: "{{ lookup('env', 'JOB_TRACKER_API_AWS_SECRET_ACCESS_KEY', default='') }}"
   MATCHER_V3_API_TOKEN: "{{ lookup('env', 'MATCHER_V3_API_TOKEN', default='') }}"
+  # Narrow bearer accepted only by /runs/{trigger_id}/force-complete-guarded.
+  OPS_ROUTER_FORCE_COMPLETE_TOKEN: "{{ lookup('env', 'OPS_ROUTER_FORCE_COMPLETE_TOKEN', default='') }}"

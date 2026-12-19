@@ -9,6 +9,27 @@
 
 {% for host in caddy_hosts %}
 {{ host.domain }} {
+{% set public_paths = host.public_paths | default([]) %}
+{% if public_paths | length > 0 %}
+    # Public ingress path allowlist: only the explicitly allowed paths are
+    # proxied. Everything else (health, internal adapters, private UIs, etc.)
+    # stays private.
+    @allowed_paths path {{ public_paths | join(' ') }}
+    handle @allowed_paths {
+{% if host.scheme | default('http') == 'https' %}
+        reverse_proxy https://{{ host.backend }}:{{ host.port }} {
+            transport http {
+                tls_insecure_skip_verify
+            }
+        }
+{% else %}
+        reverse_proxy {{ host.backend }}:{{ host.port }}
+{% endif %}
+    }
+    handle {
+        respond "Not Found" 404
+    }
+{% else %}
 {% if host.scheme | default('http') == 'https' %}
     reverse_proxy https://{{ host.backend }}:{{ host.port }} {
         transport http {
@@ -17,6 +38,7 @@
     }
 {% else %}
     reverse_proxy {{ host.backend }}:{{ host.port }}
+{% endif %}
 {% endif %}
 }
 {% endfor %}

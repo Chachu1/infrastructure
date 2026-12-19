@@ -137,12 +137,16 @@ jobs:
           gw_ip = '${{ steps.gateway_ip.outputs.value }}'
           caddy_hosts_list = []
           for s in data.values():
-              caddy_hosts_list.append({
+              entry = {
                   'domain': s['domain'],
                   'backend': s['backend_ip'],
                   'port': s['port'],
                   'scheme': s.get('scheme', 'http')
-              })
+              }
+              public_paths = s.get('public_paths', [])
+              if public_paths:
+                  entry['public_paths'] = public_paths
+              caddy_hosts_list.append(entry)
               for app_domain in s.get('app_domains', []):
                   caddy_hosts_list.append({
                       'domain': app_domain,
@@ -386,3 +390,25 @@ jobs:
           PROXY_ORCHESTRATOR_TOKEN: ${{ secrets.PROXY_ORCHESTRATOR_TOKEN }}
           PROXY_ORCHESTRATOR_ADMIN_TOKEN: ${{ secrets.PROXY_ORCHESTRATOR_ADMIN_TOKEN }}
           SCRAPE_ATTEMPT_LEASE_SERVICES: ${{ vars.SCRAPE_ATTEMPT_LEASE_SERVICES || '' }}
+          # Ops router LXC / private Temporal stack.
+          TEMPORAL_POSTGRES_PASSWORD: ${{ secrets.TEMPORAL_POSTGRES_PASSWORD }}
+          OPS_SNS_ALLOWED_TOPICS: ${{ vars.OPS_SNS_ALLOWED_TOPICS || secrets.OPS_SNS_ALLOWED_TOPICS || '' }}
+          OPS_GRAYLOG_TOKEN: ${{ secrets.OPS_GRAYLOG_TOKEN }}
+          GITHUB_APP_ID: ${{ secrets.GITHUB_APP_ID || vars.GITHUB_APP_ID }}
+          GITHUB_APP_INSTALLATION_ID: ${{ secrets.GITHUB_APP_INSTALLATION_ID || vars.GITHUB_APP_INSTALLATION_ID }}
+          GITHUB_APP_PRIVATE_KEY: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
+          GITHUB_WEBHOOK_SECRET: ${{ secrets.GITHUB_WEBHOOK_SECRET }}
+          GITHUB_REPO: ${{ vars.GITHUB_REPO || 'Chachu1/Price_Tracker' }}
+          # Ops router least-privilege Postgres DSNs (constructed in env vars).
+          OPS_ROUTER_PG_PASSWORD: ${{ secrets.OPS_ROUTER_PG_PASSWORD }}
+          OPS_ROUTER_PIPELINE_PG_PASSWORD: ${{ secrets.OPS_ROUTER_PIPELINE_PG_PASSWORD }}
+          # Scoped bearer for only the guarded Job Tracker force-complete endpoint.
+          OPS_ROUTER_FORCE_COMPLETE_TOKEN: ${{ secrets.OPS_ROUTER_FORCE_COMPLETE_TOKEN }}
+          OPS_ROUTER_APPROVER_LOGINS: ${{ vars.OPS_ROUTER_APPROVER_LOGINS || 'Chachu1' }}
+          OPS_ROUTER_FORCE_COMPLETE_ENABLED: ${{ vars.OPS_ROUTER_FORCE_COMPLETE_ENABLED || 'false' }}
+          OPS_ROUTER_LLM_ENABLED: ${{ vars.OPS_ROUTER_LLM_ENABLED || 'false' }}
+          OPS_ROUTER_LLM_MODEL: ${{ vars.OPS_ROUTER_LLM_MODEL || 'deepseek-v4.1-flash' }}
+          OPS_ROUTER_LLM_URL: ${{ vars.OPS_ROUTER_LLM_URL || 'https://opencode.ai/inference/go/openai/v1/chat/completions' }}
+          JOB_TRACKER_API_TOKEN: ${{ secrets.JOB_TRACKER_API_TOKEN }}
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}

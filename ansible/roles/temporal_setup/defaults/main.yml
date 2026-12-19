@@ -1,0 +1,16 @@
+---
+# Explicit, idempotent setup for the private Temporal stack on ops-router.
+# Invoked by playbooks/setup-ops-router.yml (not site.yml) so schema/store/DB
+# creation never happens implicitly during a routine deploy.
+temporal_dir: /opt/temporal
+temporal_postgres_host: "10.0.0.20"
+temporal_postgres_port: 5432
+temporal_postgres_user: "temporal"
+temporal_postgres_db: "temporal"
+temporal_postgres_visibility_db: "temporal_visibility"
+temporal_postgres_password: "{{ lookup('env', 'TEMPORAL_POSTGRES_PASSWORD', default='') }}"
+temporal_tools_image: "temporalio/admin-tools:1.29.1-tctl-1.18.4-cli-1.5.0"
+temporal_namespace: "ops-router"
+temporal_namespace_retention: "7d"
+temporal_grpc_address: "127.0.0.1:7233"
+temporal_schema_root: "/etc/temporal/schema/postgresql/v12"

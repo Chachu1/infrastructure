@@ -1,0 +1,98 @@
+---
+# Runs on the Postgres LXC (10.0.0.20, host `postgres`). Requires the
+# Price_Tracker migration sql/086_ops_router.sql to have created schema
+# `ops_router` and its tables first. Idempotent: role passwords/settings,
+# schema grants and table/sequence privileges are reconciled on every run.
+
+- name: Require ops-router least-privilege role passwords
+  assert:
+    that:
+      - ops_router_pg_password | length > 0
+      - ops_router_pipeline_pg_password | length > 0
+    fail_msg: >-
+      OPS_ROUTER_PG_PASSWORD and OPS_ROUTER_PIPELINE_PG_PASSWORD must be set
+      before provisioning the ops-router database roles/grants.
+    quiet: true
+
+- name: Ensure ops-router least-privilege DB roles, schema and grants
+  become: true
+  become_user: postgres
+  shell: |
+    set -euo pipefail
+
+    psql_app() {
+      psql -v ON_ERROR_STOP=1 -d "{{ ops_router_pg_database }}" "$@"
+    }
+
+    # Fail clearly if the Price_Tracker migration has not been applied yet.
+    if [ "$(psql_app -tAc "SELECT (to_regclass('{{ ops_router_pg_schema }}.ops_incidents') IS NOT NULL AND to_regclass('{{ ops_router_pg_schema }}.ops_router_events') IS NOT NULL AND to_regclass('{{ ops_router_pg_schema }}.ops_router_audit') IS NOT NULL AND to_regclass('{{ ops_router_pg_schema }}.ops_router_audit_id_seq') IS NOT NULL)::int")" != "1" ]; then
+      echo "ops_router schema/tables/sequence not found; apply Price_Tracker sql/086_ops_router.sql with the admin PG_DSN first" >&2
+      exit 1
+    fi
+    if [ "$(psql_app -tAc "SELECT (to_regclass('public.pipeline_runs') IS NOT NULL AND to_regclass('public.pipeline_tasks') IS NOT NULL AND to_regclass('public.scrape_job_catalog') IS NOT NULL)::int")" != "1" ]; then
+      echo "pipeline_runs, pipeline_tasks and scrape_job_catalog must exist in database {{ ops_router_pg_database }}" >&2
+      exit 1
+    fi
+
+    psql_app \
+      -v app_pw="$OPS_ROUTER_PG_PASSWORD" \
+      -v ro_pw="$OPS_ROUTER_PIPELINE_PG_PASSWORD" <<'SQL'
+    SELECT format(
+      'CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD %L',
+      '{{ ops_router_pg_user }}', :'app_pw'
+    )
+    WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{{ ops_router_pg_user }}') \gexec
+    SELECT format(
+      'ALTER ROLE %I WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD %L',
+      '{{ ops_router_pg_user }}', :'app_pw'
+    ) \gexec
+    SELECT format(
+      'CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD %L',
+      '{{ ops_router_pipeline_pg_user }}', :'ro_pw'
+    )
+    WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{{ ops_router_pipeline_pg_user }}') \gexec
+    SELECT format(
+      'ALTER ROLE %I WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD %L',
+      '{{ ops_router_pipeline_pg_user }}', :'ro_pw'
+    ) \gexec
+
+    -- App role resolves unqualified core.py queries inside ops_router and
+    -- never sees public pipeline tables unless explicitly qualified; it has no
+    -- grants there.
+    ALTER ROLE {{ ops_router_pg_user }} SET search_path = '{{ ops_router_pg_schema }}, pg_catalog';
+    -- Pipeline role is SELECT-only and read-only at session level.
+    ALTER ROLE {{ ops_router_pipeline_pg_user }} SET default_transaction_read_only = on;
+    ALTER ROLE {{ ops_router_pipeline_pg_user }} SET search_path = 'public, pg_catalog';
+
+    REVOKE ALL ON SCHEMA {{ ops_router_pg_schema }} FROM PUBLIC;
+    REVOKE ALL ON SCHEMA {{ ops_router_pg_schema }} FROM {{ ops_router_pipeline_pg_user }};
+    GRANT USAGE ON SCHEMA {{ ops_router_pg_schema }} TO {{ ops_router_pg_user }};
+
+    REVOKE ALL ON ALL TABLES IN SCHEMA {{ ops_router_pg_schema }} FROM PUBLIC;
+    REVOKE ALL ON ALL TABLES IN SCHEMA {{ ops_router_pg_schema }} FROM {{ ops_router_pg_user }};
+    REVOKE ALL ON ALL SEQUENCES IN SCHEMA {{ ops_router_pg_schema }} FROM PUBLIC;
+    REVOKE ALL ON ALL SEQUENCES IN SCHEMA {{ ops_router_pg_schema }} FROM {{ ops_router_pg_user }};
+
+    GRANT SELECT, INSERT, UPDATE ON TABLE {{ ops_router_pg_schema }}.ops_incidents TO {{ ops_router_pg_user }};
+    REVOKE DELETE, TRUNCATE ON TABLE {{ ops_router_pg_schema }}.ops_incidents FROM {{ ops_router_pg_user }};
+    GRANT SELECT, INSERT ON TABLE {{ ops_router_pg_schema }}.ops_router_events TO {{ ops_router_pg_user }};
+    REVOKE UPDATE, DELETE, TRUNCATE ON TABLE {{ ops_router_pg_schema }}.ops_router_events FROM {{ ops_router_pg_user }};
+    GRANT SELECT, INSERT ON TABLE {{ ops_router_pg_schema }}.ops_router_audit TO {{ ops_router_pg_user }};
+    -- Append-only audit: runtime role must never UPDATE/DELETE/TRUNCATE.
+    REVOKE UPDATE, DELETE, TRUNCATE ON TABLE {{ ops_router_pg_schema }}.ops_router_audit FROM {{ ops_router_pg_user }};
+    GRANT USAGE, SELECT ON SEQUENCE {{ ops_router_pg_schema }}.ops_router_audit_id_seq TO {{ ops_router_pg_user }};
+
+    -- Read-only pipeline role: narrow SELECT on the pipeline tables only.
+    GRANT CONNECT ON DATABASE {{ ops_router_pg_database }} TO {{ ops_router_pg_user }}, {{ ops_router_pipeline_pg_user }};
+    GRANT USAGE ON SCHEMA public TO {{ ops_router_pipeline_pg_user }};
+    REVOKE CREATE ON SCHEMA public FROM {{ ops_router_pipeline_pg_user }};
+    REVOKE ALL ON TABLE public.pipeline_runs, public.pipeline_tasks, public.scrape_job_catalog FROM {{ ops_router_pipeline_pg_user }};
+    GRANT SELECT ON TABLE public.pipeline_runs, public.pipeline_tasks, public.scrape_job_catalog TO {{ ops_router_pipeline_pg_user }};
+    SQL
+  args:
+    executable: /bin/bash
+  environment:
+    OPS_ROUTER_PG_PASSWORD: "{{ ops_router_pg_password }}"
+    OPS_ROUTER_PIPELINE_PG_PASSWORD: "{{ ops_router_pipeline_pg_password }}"
+  changed_when: false
+  no_log: true

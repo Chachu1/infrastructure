@@ -1,0 +1,21 @@
+---
+# Temporal server/UI stack for ops-router. Private control plane backed by
+# separate Postgres databases on the existing 10.0.0.20 host. Only loopback
+# ports are published on the LXC; schema/namespace setup is explicit via the
+# temporal_setup role (see playbooks/setup-ops-router.yml).
+temporal_dir: /opt/temporal
+temporal_server_image: "temporalio/auto-setup:1.29.1"
+temporal_ui_image: "temporalio/ui:2.34.0"
+temporal_postgres_host: "10.0.0.20"
+temporal_postgres_port: 5432
+temporal_postgres_user: "temporal"
+temporal_postgres_db: "temporal"
+temporal_postgres_visibility_db: "temporal_visibility"
+temporal_postgres_password: "{{ lookup('env', 'TEMPORAL_POSTGRES_PASSWORD', default='') }}"
+temporal_namespace: "ops-router"
+temporal_grpc_port: 7233
+temporal_ui_port: 8233
+# Loopback keeps the Temporal gRPC API and UI private to the LXC. Change to
+# 10.0.0.88 only if private-LAN UI access is explicitly required.
+temporal_grpc_bind: "127.0.0.1"
+temporal_ui_bind: "127.0.0.1"

@@ -1,0 +1,78 @@
+---
+# One-time/optional external setup for the ops-router stack.
+# NOT imported by site.yml. Run explicitly after the LXC exists and (for the
+# app schema/grants) after applying Price_Tracker/sql/086_ops_router.sql with
+# the admin PG_DSN. Safe to re-run; never required to bootstrap the LXC.
+#
+#   cd ansible
+#   TEMPORAL_POSTGRES_PASSWORD=... \
+#   OPS_ROUTER_PG_PASSWORD=... \
+#   OPS_ROUTER_PIPELINE_PG_PASSWORD=... \
+#   ansible-playbook playbooks/setup-ops-router.yml
+#
+# Postgres play:
+#   - creates the dedicated Temporal role + separate stores (`temporal`,
+#     `temporal_visibility`)
+#   - reconciles least-privilege ops-router roles/grants:
+#     `ops_router_app` (schema ops_router, append-only audit) and
+#     `ops_router_pipeline_ro` (SELECT-only pipeline tables)
+# ops-router play:
+#   - includes the temporal role, provisioning Docker/compose if site.yml
+#     skipped it because the secret was not configured yet
+#   - applies the pinned Temporal schema to both stores
+#   - registers the `ops-router` namespace
+
+- name: Provision Temporal stores and ops-router least-privilege roles/grants
+  hosts: postgres
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Wait for SSH
+      wait_for_connection:
+        timeout: 60
+
+    - name: Ensure Python is installed
+      raw: which python3 || (apt-get update -qq || true; apt-get install -y -qq python3)
+      changed_when: false
+
+    - name: Create Temporal Postgres role and stores
+      include_role:
+        name: temporal_setup
+        tasks_from: postgres.yml
+
+    - name: Configure ops-router least-privilege DB roles and grants
+      include_role:
+        name: ops_router_db
+        tasks_from: postgres.yml
+
+- name: Provision private Temporal stack and apply schema/namespace on ops-router
+  hosts: ops-router
+  become: true
+  gather_facts: false
+  vars:
+    dns_configured: true
+  tasks:
+    - name: Wait for SSH
+      wait_for_connection:
+        timeout: 60
+
+    - name: Ensure Python is installed
+      raw: which python3 || (apt-get update -qq || true; apt-get install -y -qq python3)
+      changed_when: false
+
+    - name: Gather facts
+      setup:
+
+    - name: Ensure private Temporal Docker stack is provisioned
+      include_role:
+        name: temporal
+
+    - name: Apply Temporal schema
+      include_role:
+        name: temporal_setup
+        tasks_from: schema.yml
+
+    - name: Register Temporal namespace
+      include_role:
+        name: temporal_setup
+        tasks_from: namespace.yml

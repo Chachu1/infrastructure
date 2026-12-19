@@ -1,0 +1,50 @@
+# Managed by Ansible
+# Private Temporal server + UI for ops-router. Both host ports bind loopback
+# only; ops-router connects to TEMPORAL_ADDRESS=127.0.0.1:7233. The database
+# role/databases, schema and namespace are managed explicitly by the
+# temporal_setup role (playbooks/setup-ops-router.yml).
+services:
+  temporal:
+    image: {{ temporal_server_image }}
+    container_name: temporal-server
+    restart: unless-stopped
+    env_file:
+      - {{ temporal_dir }}/.env
+    environment:
+      - DB=postgres12
+      - DB_PORT={{ temporal_postgres_port }}
+      - DBNAME={{ temporal_postgres_db }}
+      - VISIBILITY_DBNAME={{ temporal_postgres_visibility_db }}
+      - POSTGRES_USER={{ temporal_postgres_user }}
+      - POSTGRES_SEEDS={{ temporal_postgres_host }}
+      - NUM_HISTORY_SHARDS=1
+      - SKIP_DB_CREATE=true
+      - SKIP_SCHEMA_SETUP=true
+      - SKIP_DEFAULT_NAMESPACE_CREATION=true
+      - SKIP_ADD_CUSTOM_SEARCH_ATTRIBUTES=true
+    ports:
+      - "{{ temporal_grpc_bind }}:{{ temporal_grpc_port }}:7233"
+    security_opt:
+      - apparmor:unconfined
+    networks:
+      - temporal
+
+  temporal-ui:
+    image: {{ temporal_ui_image }}
+    container_name: temporal-ui
+    restart: unless-stopped
+    depends_on:
+      - temporal
+    environment:
+      - TEMPORAL_ADDRESS=temporal:7233
+      - TEMPORAL_CORS_ORIGINS=http://localhost:{{ temporal_ui_port }}
+    ports:
+      - "{{ temporal_ui_bind }}:{{ temporal_ui_port }}:8080"
+    security_opt:
+      - apparmor:unconfined
+    networks:
+      - temporal
+
+networks:
+  temporal:
+    name: ops-temporal

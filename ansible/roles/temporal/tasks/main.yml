@@ -1,0 +1,78 @@
+---
+# temporal - private Temporal server + UI stack on the ops-router LXC.
+# Uses the existing Postgres LXC (10.0.0.20) with separate `temporal` and
+# `temporal_visibility` databases. The database role/stores, Temporal schema
+# and namespace are applied explicitly by `temporal_setup` via
+# playbooks/setup-ops-router.yml; the server starts with schema setup skipped
+# so ordinary deploys never mutate Temporal stores implicitly.
+#
+# If TEMPORAL_POSTGRES_PASSWORD is not set yet, this role skips Docker/Temporal
+# provisioning with a warning so the first ops-router LXC bootstrap never
+# blocks. The optional setup playbook includes this role and provisions it
+# once the secret is available.
+
+- name: Check whether the Temporal Postgres secret is configured
+  set_fact:
+    temporal_stack_configured: "{{ temporal_postgres_password | length > 0 }}"
+
+- name: Provision private Temporal stack
+  when: temporal_stack_configured | bool
+  block:
+    - name: Install Docker engine
+      include_role:
+        name: docker_host
+
+    - name: Create Temporal directory
+      file:
+        path: "{{ temporal_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Render Temporal environment file
+      template:
+        src: env.j2
+        dest: "{{ temporal_dir }}/.env"
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+      notify: apply temporal compose
+
+    - name: Render Temporal docker-compose file
+      template:
+        src: docker-compose.yml.j2
+        dest: "{{ temporal_dir }}/docker-compose.yml"
+        owner: root
+        group: root
+        mode: "0644"
+      notify: apply temporal compose
+
+    - name: Ensure Docker service is running
+      systemd:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Validate Temporal compose file
+      command: docker compose -f {{ temporal_dir }}/docker-compose.yml config -q
+      changed_when: false
+
+    - name: Apply pending Temporal compose changes
+      meta: flush_handlers
+
+    - name: Ensure temporal stack is running
+      command: >-
+        docker compose -f {{ temporal_dir }}/docker-compose.yml up -d
+        --remove-orphans
+      changed_when: false
+
+- name: Warn that Temporal provisioning is deferred until setup
+  debug:
+    msg: >-
+      TEMPORAL_POSTGRES_PASSWORD is not set; skipped Temporal Docker/compose
+      provisioning. The ops-router LXC bootstrap continues. Run
+      playbooks/setup-ops-router.yml with the secret to provision the private
+      Temporal stack and apply its schema/namespace.
+  when: not (temporal_stack_configured | bool)

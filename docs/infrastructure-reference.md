@@ -104,6 +104,7 @@ in the public path for application services.
 | `10.0.0.76`     |  pvl-verifier   |  PVL price-verification worker (internal, no public port) |
 | `10.0.0.80`     |  proxy-orchestrator | Private proxy control plane (10.0.0.80:8080) |
 | `10.0.0.81`     |  flaresolverr   |  Pinned private shared FlareSolverr (10.0.0.81:8191) |
+| `10.0.0.88`     |  ops-router     |  Ops webhook ingress + private Temporal stack (ops.mhlab.me:8014, webhook paths only) |
 | `10.0.0.11-19`  |  —              |  Reserved for web applications     |
 | `10.0.0.21-29`  |  —              |  Reserved for databases            |
 | `10.0.0.30-39`  |  —              |  Reserved for monitoring           |
@@ -144,11 +145,23 @@ Publicly routed services (Cloudflare → gateway Caddy → LXC):
 | Dev API      | 10.0.0.78  |  8002     |  internal only (devfront BFF)  |
 | Graylog      | 10.0.0.72  |  9000     |  https://graylog.mhlab.me      |
 | Tailoring ERP | 10.0.0.75 | 8004      |  https://tailor.mhlab.me       |
+| Ops Router   | 10.0.0.88  |  8014     |  https://ops.mhlab.me (ONLY `/webhooks/sns` + `/webhooks/github`; see `docs/ops-router-rollout.md`) |
 
 Internal-only services (no public domain): categorizer (61), transform-worker
 (65), local-scraper (68), enrichment-worker (69), pg-backup (71), pdp-enricher
 (73), carrefour-scraper (74), pvl-verifier (76), devapi (78),
 proxy-orchestrator (80), flaresolverr (81).
+
+> **`ops-router` (10.0.0.88, VMID 288)** hosts the authenticated webhook router
+> and Temporal worker plus private Temporal server/UI (loopback `7233`/`8233`).
+> Temporal uses separate `temporal` + `temporal_visibility` databases on
+> Postgres `10.0.0.20`; app/audit state lives in schema `ops_router` in the app
+> DB with least-privilege `ops_router_app` (append-only audit) and
+> `ops_router_pipeline_ro` (SELECT-only pipeline tables) roles. Caddy exposes
+> only `/webhooks/sns` and `/webhooks/github` over standard HTTPS 443 to
+> backend `:8014`; `/webhooks/graylog` is internal. See
+> `docs/ops-router-rollout.md` for required secrets, entry points and setup
+> playbook.
 
 > **`pvl-verifier` (10.0.0.76, VMID 274)** is the PVL price-verification worker
 > (issue #106): it claims `price_verification_jobs`, re-fetches suspicious PDPs

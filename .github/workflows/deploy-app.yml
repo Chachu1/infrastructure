@@ -48,7 +48,7 @@ jobs:
           SERVICE="${{ github.event.client_payload.service }}"
           SHA="${{ github.event.client_payload.sha }}"
           case "$SERVICE" in
-            categorizer|review-api|enrichment-worker|pdp-enricher|local-scraper|carrefour-scraper|screenshot-service|pvl-verifier|job-tracker-api|dashboard-api|devapi|transform-worker|backfill-ui|frontend|devfront|pg-backup|tailoring-erp|llm-drain|group-materializer|spec-rebuild)
+            categorizer|review-api|enrichment-worker|pdp-enricher|local-scraper|carrefour-scraper|screenshot-service|pvl-verifier|job-tracker-api|dashboard-api|devapi|transform-worker|backfill-ui|frontend|devfront|pg-backup|tailoring-erp|llm-drain|group-materializer|spec-rebuild|ops-router)
               ;;
             *)
               echo "::error::service '$SERVICE' not in allowlist"
@@ -132,6 +132,24 @@ jobs:
           WIREGUARD_PRIVATE_KEY: ${{ secrets.WIREGUARD_PRIVATE_KEY }}
           POSTGRES_MOHSIN_PASSWORD: ${{ secrets.POSTGRES_MOHSIN_PASSWORD }}
           POSTGRES_PRICETRACKER_PASSWORD: ${{ secrets.POSTGRES_PRICETRACKER_PASSWORD }}
+          # Ops router ingress/worker env.
+          OPS_SNS_ALLOWED_TOPICS: ${{ vars.OPS_SNS_ALLOWED_TOPICS || secrets.OPS_SNS_ALLOWED_TOPICS || '' }}
+          OPS_GRAYLOG_TOKEN: ${{ secrets.OPS_GRAYLOG_TOKEN }}
+          GITHUB_APP_ID: ${{ secrets.GITHUB_APP_ID || vars.GITHUB_APP_ID }}
+          GITHUB_APP_INSTALLATION_ID: ${{ secrets.GITHUB_APP_INSTALLATION_ID || vars.GITHUB_APP_INSTALLATION_ID }}
+          GITHUB_APP_PRIVATE_KEY: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
+          GITHUB_WEBHOOK_SECRET: ${{ secrets.GITHUB_WEBHOOK_SECRET }}
+          GITHUB_REPO: ${{ vars.GITHUB_REPO || 'Chachu1/Price_Tracker' }}
+          # Ops router least-privilege Postgres DSNs (constructed in deploy vars).
+          OPS_ROUTER_PG_PASSWORD: ${{ secrets.OPS_ROUTER_PG_PASSWORD }}
+          OPS_ROUTER_PIPELINE_PG_PASSWORD: ${{ secrets.OPS_ROUTER_PIPELINE_PG_PASSWORD }}
+          # Scoped bearer for only the guarded Job Tracker force-complete endpoint.
+          OPS_ROUTER_FORCE_COMPLETE_TOKEN: ${{ secrets.OPS_ROUTER_FORCE_COMPLETE_TOKEN }}
+          OPS_ROUTER_APPROVER_LOGINS: ${{ vars.OPS_ROUTER_APPROVER_LOGINS || 'Chachu1' }}
+          OPS_ROUTER_FORCE_COMPLETE_ENABLED: ${{ vars.OPS_ROUTER_FORCE_COMPLETE_ENABLED || 'false' }}
+          OPS_ROUTER_LLM_ENABLED: ${{ vars.OPS_ROUTER_LLM_ENABLED || 'false' }}
+          OPS_ROUTER_LLM_MODEL: ${{ vars.OPS_ROUTER_LLM_MODEL || 'deepseek-v4.1-flash' }}
+          OPS_ROUTER_LLM_URL: ${{ vars.OPS_ROUTER_LLM_URL || 'https://opencode.ai/inference/go/openai/v1/chat/completions' }}
 
       - name: Get service logs on failure
         if: steps.deploy.outcome == 'failure'
