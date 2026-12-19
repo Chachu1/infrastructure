@@ -25,6 +25,8 @@ app_env_vars:
   # Phase 2: the new frontend release signs X-PT-Identity on every BFF hop.
   # Keep in sync with the frontend deploy; set to "0" only for rollback.
   PT_IDENTITY_ENFORCE: "1"
+  # Brand-review AI suggestions use OpenCode Go.
+  BRAND_REVIEW_MODEL: "hy4-flash"
 app_secrets:
   PG_DSN: "{{ lookup('env', 'PG_DSN') }}"
   # HS256 key for the 60s X-PT-Identity claim; must match frontend.
@@ -43,6 +45,6 @@ app_secrets:
   # Bearer guard for brand-review decision POSTs (require_bearer in
   # services/dashboard-api/main.py). Same secret review-api uses.
   REVIEW_API_BEARER_TOKEN: "{{ lookup('env', 'REVIEW_API_BEARER_TOKEN', default='') }}"
-  # Dedicated OpenRouter key for brand-review AI checks (_api_key() in
-  # shared/.../brand_cleanup.py; falls back to OPENROUTER_ENRICHMENT_KEY).
-  OPENROUTER_BRAND_REVIEW_KEY: "{{ lookup('env', 'OPENROUTER_BRAND_REVIEW_KEY', default='') }}"
+  # OpenCode Go key for brand-review AI checks (_api_key() in
+  # shared/.../brand_cleanup.py).
+  OPENCODE_API_KEY: "{{ lookup('env', 'OPENCODE_API_KEY', default='') }}"

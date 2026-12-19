@@ -1,7 +1,8 @@
 ---
 # llm-drain - LLM judge for match_review_queue (native systemd + venv), LXC.
-# Pure decision producer: reads `pending` rows, calls OpenRouter, writes
-# accepted/rejected. Never writes product_groups (group-materializer does).
+# Pure decision producer: reads `pending` rows, calls the OpenRouter Decisions
+# API for the primary/shadow models (and OpenCode Go for the chat fallback),
+# writes accepted/rejected. Never writes product_groups (group-materializer does).
 # Internal worker, no HTTP listener; health checked via systemd active.
 # Run standalone: ansible-playbook playbooks/hosts/llm-drain.yml
 
@@ -40,9 +41,9 @@
       APP_ENV: production
       LLM_DRAIN_ENABLED: "true"
       LLM_DRAIN_DB_POOL: "16"
-      # LLM Judge backend (Phase 1, locked in 2026-12-13): decider primary with abstain band.
+      # Decisions API stays on OpenRouter; the chat fallback uses OpenCode Go.
       LLM_JUDGE_BACKEND: "decisions"
-      LLM_JUDGE_MODEL: "~deepseek/deepseek-v4-flash-latest"
+      LLM_JUDGE_MODEL: "deepseek-v4.1-flash"
       OPENROUTER_DECIDER_MODEL: "perplexity/pplx-decider-v1.2"
       LLM_JUDGE_ACCEPT_THRESHOLD: "0.75"
       LLM_JUDGE_REJECT_THRESHOLD: "0.20"

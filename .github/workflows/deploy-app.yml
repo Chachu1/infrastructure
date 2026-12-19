@@ -81,7 +81,6 @@ jobs:
           OPENROUTER_CATEGORIZER_KEY: ${{ secrets.OPENROUTER_CATEGORIZER_KEY }}
           OPENROUTER_MODEL: ${{ secrets.OPENROUTER_MODEL }}
           REVIEW_API_BEARER_TOKEN: ${{ secrets.REVIEW_API_BEARER_TOKEN }}
-          OPENROUTER_BRAND_REVIEW_KEY: ${{ secrets.OPENROUTER_BRAND_REVIEW_KEY }}
           # Site-wide frontend access token (Phase 0 gate).
           SITE_ACCESS_TOKEN: ${{ secrets.SITE_ACCESS_TOKEN }}
           # New auth stack (devfront/devapi, and the Phase 3 live cutover).
@@ -96,12 +95,11 @@ jobs:
           # Missing secrets resolve to empty strings via lookup('env', ..., default='').
           JOB_TRACKER_API_TOKEN: ${{ secrets.JOB_TRACKER_API_TOKEN }}
           MATCHER_V3_API_TOKEN: ${{ secrets.MATCHER_V3_API_TOKEN }}
-          OPENROUTER_ENRICHMENT_KEY: ${{ secrets.OPENROUTER_ENRICHMENT_KEY }}
-          OPENROUTER_QUALITY_KEY: ${{ secrets.OPENROUTER_QUALITY_KEY }}
-          # Judge (llm-drain). MATCHER_KEY is the matcher-scoped key;
+          # Judge (llm-drain) still uses the OpenRouter Decisions API.
           # OPENROUTER_API_KEY is the fallback the deploy vars accept.
           OPENROUTER_MATCHER_KEY: ${{ secrets.OPENROUTER_MATCHER_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          # Chat/completions calls use OpenCode Go only (no automatic fallback).
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           SCRAPE_PROXY_URL: ${{ vars.SCRAPE_PROXY_URL || secrets.SCRAPE_PROXY_URL }}
           # Consumer-only token for proxy-lease mode (never the admin token).

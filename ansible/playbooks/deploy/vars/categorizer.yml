@@ -17,8 +17,10 @@ app_branch: main
 app_keep_releases: 2
 app_service_exec: "/opt/categorizer/current/venv/bin/python -u worker.py"
 app_env_vars:
-  # Review adjudication is paused while the human-review queue is triaged.
+  # Review adjudication uses OpenCode Go (deepseek-v4.1-flash at max effort).
   REVIEW_ENABLED: "true"
+  CATEGORIZER_REVIEW_MODEL: "deepseek-v4.1-flash"
+  CATEGORIZER_REVIEW_REASONING_EFFORT: "max"
   # Category guards are post-checks on tracked verdicts. They may confirm,
   # remap to exactly one active leaf, or force human review.
   CATEGORY_GUARDS_ENABLED: "true"
@@ -33,5 +35,8 @@ app_env_vars:
 # here to match the app's needs; empty values are written verbatim.
 app_secrets:
   PG_DSN: "{{ lookup('env', 'PG_DSN') }}"
+  # JEV Decisions API stays on OpenRouter.
   OPENROUTER_CATEGORIZER_KEY: "{{ lookup('env', 'OPENROUTER_CATEGORIZER_KEY', default='') }}"
   OPENROUTER_MODEL: "{{ lookup('env', 'OPENROUTER_MODEL', default='') }}"
+  # Chat/completions review adjudicator uses OpenCode Go.
+  OPENCODE_API_KEY: "{{ lookup('env', 'OPENCODE_API_KEY', default='') }}"

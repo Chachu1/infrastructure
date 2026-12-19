@@ -48,12 +48,13 @@ app_env_vars:
   FLARESOLVERR_TIMEOUT_MS: "120000"
   JT_POLL_INTERVAL: "15"
   JOB_TRACKER_URL: "http://job-tracker-api:8001"
+  # OpenCode Go quality judge model.
+  ENRICHMENT_QUALITY_MODEL: "hy4-flash"
 app_secrets:
   PG_DSN: "{{ lookup('env', 'PG_DSN') }}"
   PROXY_ORCHESTRATOR_TOKEN: "{{ lookup('env', 'PROXY_ORCHESTRATOR_TOKEN', default='') }}"
   JOB_TRACKER_API_TOKEN: "{{ lookup('env', 'JOB_TRACKER_API_TOKEN', default='') }}"
   AWS_ACCESS_KEY_ID: "{{ lookup('env', 'ENRICHMENT_WORKER_AWS_ACCESS_KEY_ID', default='') }}"
   AWS_SECRET_ACCESS_KEY: "{{ lookup('env', 'ENRICHMENT_WORKER_AWS_SECRET_ACCESS_KEY', default='') }}"
-  OPENROUTER_ENRICHMENT_KEY: "{{ lookup('env', 'OPENROUTER_ENRICHMENT_KEY', default='') }}"
-  OPENROUTER_QUALITY_KEY: "{{ lookup('env', 'OPENROUTER_QUALITY_KEY', default='') }}"
+  OPENCODE_API_KEY: "{{ lookup('env', 'OPENCODE_API_KEY', default='') }}"
   SCRAPE_PROXY_URL: "{{ '' if (scrape_attempt_managed | bool) else lookup('env', 'SCRAPE_PROXY_URL', default='') }}"

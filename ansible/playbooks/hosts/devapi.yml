@@ -39,12 +39,13 @@
       AWS_REGION: "us-east-1"
       AWS_DEFAULT_REGION: "us-east-1"
       PT_IDENTITY_ENFORCE: "1"
+      BRAND_REVIEW_MODEL: "hy4-flash"
     app_secrets:
       PG_DSN: "{{ lookup('env', 'PG_DSN', default='') }}"
       PT_INTERNAL_SECRET: "{{ lookup('env', 'PT_INTERNAL_SECRET', default='') }}"
       AWS_ACCESS_KEY_ID: "{{ lookup('env', 'SCREENSHOT_SERVICE_AWS_ACCESS_KEY_ID', default='') }}"
       AWS_SECRET_ACCESS_KEY: "{{ lookup('env', 'SCREENSHOT_SERVICE_AWS_SECRET_ACCESS_KEY', default='') }}"
-      OPENROUTER_BRAND_REVIEW_KEY: "{{ lookup('env', 'OPENROUTER_BRAND_REVIEW_KEY', default='') }}"
+      OPENCODE_API_KEY: "{{ lookup('env', 'OPENCODE_API_KEY', default='') }}"
   pre_tasks:
     - name: Check distribution is supported
       assert:
