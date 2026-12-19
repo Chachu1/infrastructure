@@ -59,10 +59,10 @@
     -- App role resolves unqualified core.py queries inside ops_router and
     -- never sees public pipeline tables unless explicitly qualified; it has no
     -- grants there.
-    ALTER ROLE {{ ops_router_pg_user }} SET search_path = '{{ ops_router_pg_schema }}, pg_catalog';
+    ALTER ROLE {{ ops_router_pg_user }} SET search_path TO {{ ops_router_pg_schema }}, pg_catalog;
     -- Pipeline role is SELECT-only and read-only at session level.
     ALTER ROLE {{ ops_router_pipeline_pg_user }} SET default_transaction_read_only = on;
-    ALTER ROLE {{ ops_router_pipeline_pg_user }} SET search_path = 'public, pg_catalog';
+    ALTER ROLE {{ ops_router_pipeline_pg_user }} SET search_path TO public, pg_catalog;
 
     REVOKE ALL ON SCHEMA {{ ops_router_pg_schema }} FROM PUBLIC;
     REVOKE ALL ON SCHEMA {{ ops_router_pg_schema }} FROM {{ ops_router_pipeline_pg_user }};
