@@ -135,11 +135,11 @@ jobs:
           # Ops router ingress/worker env.
           OPS_SNS_ALLOWED_TOPICS: ${{ vars.OPS_SNS_ALLOWED_TOPICS || secrets.OPS_SNS_ALLOWED_TOPICS || '' }}
           OPS_GRAYLOG_TOKEN: ${{ secrets.OPS_GRAYLOG_TOKEN }}
-          GITHUB_APP_ID: ${{ secrets.GITHUB_APP_ID || vars.GITHUB_APP_ID }}
-          GITHUB_APP_INSTALLATION_ID: ${{ secrets.GITHUB_APP_INSTALLATION_ID || vars.GITHUB_APP_INSTALLATION_ID }}
-          GITHUB_APP_PRIVATE_KEY: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
-          GITHUB_WEBHOOK_SECRET: ${{ secrets.GITHUB_WEBHOOK_SECRET }}
-          GITHUB_REPO: ${{ vars.GITHUB_REPO || 'Chachu1/Price_Tracker' }}
+          GITHUB_APP_ID: ${{ vars.OPS_GITHUB_APP_ID }}
+          GITHUB_APP_INSTALLATION_ID: ${{ vars.OPS_GITHUB_APP_INSTALLATION_ID }}
+          GITHUB_APP_PRIVATE_KEY: ${{ secrets.OPS_GITHUB_APP_PRIVATE_KEY }}
+          GITHUB_WEBHOOK_SECRET: ${{ secrets.OPS_GITHUB_WEBHOOK_SECRET }}
+          GITHUB_REPO: ${{ vars.OPS_GITHUB_REPO || 'Chachu1/Price_Tracker' }}
           # Ops router least-privilege Postgres DSNs (constructed in deploy vars).
           OPS_ROUTER_PG_PASSWORD: ${{ secrets.OPS_ROUTER_PG_PASSWORD }}
           OPS_ROUTER_PIPELINE_PG_PASSWORD: ${{ secrets.OPS_ROUTER_PIPELINE_PG_PASSWORD }}

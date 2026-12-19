@@ -126,7 +126,7 @@ Non-secret (`/etc/ops-router/env` and `/etc/ops-router-worker/env`):
   GitHub variable/secret (e.g. the exact `price-tracker-scraper-alarms` topic
   ARN); empty denies SNS ingress.
 - `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`, `GITHUB_REPO` (default
-  `Chachu1/Price_Tracker`, overridable via variable `GITHUB_REPO`).
+  `Chachu1/Price_Tracker`, overridable via repository variable `OPS_GITHUB_REPO`).
 - `JOB_TRACKER_URL=http://job-tracker-api.internal.mhlab.me:8001` (CoreDNS
   internal zone record `job-tracker-api.internal.mhlab.me` → `10.0.0.63` from
   generated `dns_records`; fully-qualified avoids short-name/Docker resolver
@@ -290,11 +290,11 @@ Recommended clean order:
 | `OPS_ROUTER_FORCE_COMPLETE_TOKEN` | Secret | Scoped bearer for guarded Job Tracker force-complete only; wired to ops-router + job-tracker-api host/deploy env |
 | `OPS_GRAYLOG_TOKEN` | Secret | Shared secret for `X-Price-Tracker-Graylog-Token` |
 | `OPS_SNS_ALLOWED_TOPICS` | Variable or secret | Comma-separated allowed SNS topic ARNs; must be populated to enable SNS |
-| `GITHUB_APP_ID` | Secret or variable | GitHub App id (JWT issuer) |
-| `GITHUB_APP_INSTALLATION_ID` | Secret or variable | Installation id of the App on `Chachu1/Price_Tracker` |
-| `GITHUB_APP_PRIVATE_KEY` | Secret | GitHub App RSA private key PEM (literal `\n` escapes) |
-| `GITHUB_WEBHOOK_SECRET` | Secret | HMAC secret configured on the GitHub App webhook |
-| `GITHUB_REPO` | Variable | `owner/name` for the only writable repo; defaults to `Chachu1/Price_Tracker` |
+| `OPS_GITHUB_APP_ID` | Variable | GitHub App ID (JWT issuer) |
+| `OPS_GITHUB_APP_INSTALLATION_ID` | Variable | Installation ID of the App on `Chachu1/Price_Tracker` |
+| `OPS_GITHUB_APP_PRIVATE_KEY` | Secret | GitHub App private key PEM (literal `\n` escapes) |
+| `OPS_GITHUB_WEBHOOK_SECRET` | Secret | HMAC secret configured on the GitHub App webhook |
+| `OPS_GITHUB_REPO` | Variable | `owner/name` for the only writable repo; defaults to `Chachu1/Price_Tracker` |
 | `JOB_TRACKER_API_TOKEN` | Existing secret | Broad Job Tracker API bearer for other services; intentionally not passed to ops-router |
 | `OPENCODE_API_KEY` | Existing secret | Optional bounded LLM classifier hint |
 | `OPS_ROUTER_APPROVER_LOGINS` | Variable | Comma-separated approver GitHub logins; defaults to `Chachu1` |
