@@ -27,7 +27,9 @@
     run_sql() {
       local db="$1"
       shift
-      docker run --rm --network host \
+      # Docker's default AppArmor profile cannot be loaded inside this LXC;
+      # match the Temporal compose services' unconfined profile.
+      docker run --rm --network host --security-opt apparmor=unconfined \
         -e SQL_PASSWORD="$TEMPORAL_POSTGRES_PASSWORD" \
         --entrypoint temporal-sql-tool \
         {{ temporal_tools_image }} \

@@ -7,7 +7,7 @@
   shell: |
     set -euo pipefail
     run_temporal() {
-      docker run --rm --network host \
+      docker run --rm --network host --security-opt apparmor=unconfined \
         -e TEMPORAL_ADDRESS={{ temporal_grpc_address }} \
         -e TEMPORAL_CLI_ADDRESS={{ temporal_grpc_address }} \
         --entrypoint temporal \
