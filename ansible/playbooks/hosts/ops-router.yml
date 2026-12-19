@@ -1,0 +1,96 @@
+---
+# ops-router - operations router API + Temporal worker (native systemd + venv),
+# plus the private Temporal server/UI Docker stack on LXC 10.0.0.88.
+# Public ingress ops.mhlab.me is path-limited by Caddy to /webhooks/sns and
+# /webhooks/github only; /webhooks/graylog stays internal.
+# Run standalone: ansible-playbook playbooks/hosts/ops-router.yml
+
+- name: Bootstrap ops-router
+  hosts: ops-router
+  gather_facts: false
+  tasks:
+    - name: Wait for SSH
+      wait_for_connection:
+        timeout: 60
+
+    - name: Install Python
+      raw: which python3 || (apt-get update -qq || true; apt-get install -y -qq python3)
+      changed_when: false
+
+    - name: Gather facts
+      setup:
+
+- name: Configure ops-router
+  hosts: ops-router
+  vars:
+    dns_configured: true
+    app_name: ops-router
+    app_user: ops-router
+    app_group: ops-router
+    app_port: 8014
+    app_health_path: /health
+    app_health_port: 8014
+    app_health_check: "http"
+    app_working_dir: "/opt/ops-router/current/services/ops-router"
+    app_requirements: "services/ops-router/requirements.txt"
+    app_archive_paths: ["services/ops-router", "shared/python", "sql"]
+    app_restart: always
+    app_service_exec: "/opt/ops-router/current/venv/bin/uvicorn main:app --host 0.0.0.0 --port 8014"
+    app_env_vars: &ops_router_env
+      APP_ENV: production
+      APP_PORT: "8014"
+      # Temporal is colocated and published on loopback only.
+      TEMPORAL_ADDRESS: "127.0.0.1:7233"
+      TEMPORAL_NAMESPACE: "ops-router"
+      OPS_ROUTER_TASK_QUEUE: "ops-router"
+      # Comma-separated allowed SNS topic ARNs; empty denies SNS ingress.
+      OPS_SNS_ALLOWED_TOPICS: "{{ lookup('env', 'OPS_SNS_ALLOWED_TOPICS', default='') }}"
+      # GitHub App webhook/issue integration (see services/ops-router).
+      GITHUB_APP_ID: "{{ lookup('env', 'GITHUB_APP_ID', default='') }}"
+      GITHUB_APP_INSTALLATION_ID: "{{ lookup('env', 'GITHUB_APP_INSTALLATION_ID', default='') }}"
+      GITHUB_REPO: "{{ lookup('env', 'GITHUB_REPO', default='Chachu1/Price_Tracker') }}"
+      # Guarded force-complete/remediation integration. Use the fully-qualified
+      # internal DNS name (CoreDNS: job-tracker-api.internal.mhlab.me -> 10.0.0.63).
+      JOB_TRACKER_URL: "http://job-tracker-api.internal.mhlab.me:8001"
+      OPS_ROUTER_FORCE_COMPLETE_ENABLED: "{{ lookup('env', 'OPS_ROUTER_FORCE_COMPLETE_ENABLED', default='false') }}"
+      OPS_ROUTER_APPROVER_LOGINS: "{{ lookup('env', 'OPS_ROUTER_APPROVER_LOGINS', default='Chachu1') }}"
+      # Optional bounded LLM classifier hint (default disabled).
+      OPS_ROUTER_LLM_ENABLED: "{{ lookup('env', 'OPS_ROUTER_LLM_ENABLED', default='false') }}"
+      OPS_ROUTER_LLM_MODEL: "{{ lookup('env', 'OPS_ROUTER_LLM_MODEL', default='deepseek-v4.1-flash') }}"
+      OPS_ROUTER_LLM_URL: "{{ lookup('env', 'OPS_ROUTER_LLM_URL', default='https://opencode.ai/inference/go/openai/v1/chat/completions') }}"
+    app_secrets: &ops_router_secrets
+      # Least-privilege runtime DSNs: scoped to schema ops_router and the
+      # read-only pipeline tables; never the admin PG_DSN.
+      OPS_ROUTER_PG_DSN: "postgresql://ops_router_app:{{ lookup('env', 'OPS_ROUTER_PG_PASSWORD', default='') | urlencode | replace('/', '%2F') }}@10.0.0.20:5432/postgres"
+      OPS_ROUTER_PIPELINE_PG_DSN: "postgresql://ops_router_pipeline_ro:{{ lookup('env', 'OPS_ROUTER_PIPELINE_PG_PASSWORD', default='') | urlencode | replace('/', '%2F') }}@10.0.0.20:5432/postgres"
+      # Shared secret expected in X-Price-Tracker-Graylog-Token.
+      OPS_GRAYLOG_TOKEN: "{{ lookup('env', 'OPS_GRAYLOG_TOKEN', default='') }}"
+      # GitHub App PEM (store with literal \n escapes). Wrapped in double
+      # quotes so the untouched app_systemd env template preserves \n for
+      # github_ops.py; systemd strips unquoted backslashes.
+      GITHUB_APP_PRIVATE_KEY: "\"{{ lookup('env', 'GITHUB_APP_PRIVATE_KEY', default='') }}\""
+      GITHUB_WEBHOOK_SECRET: "{{ lookup('env', 'GITHUB_WEBHOOK_SECRET', default='') }}"
+      # Scoped bearer for the guarded Job Tracker force-complete endpoint only;
+      # the broad JOB_TRACKER_API_TOKEN is intentionally not delivered here.
+      OPS_ROUTER_FORCE_COMPLETE_TOKEN: "{{ lookup('env', 'OPS_ROUTER_FORCE_COMPLETE_TOKEN', default='') }}"
+      OPENCODE_API_KEY: "{{ lookup('env', 'OPENCODE_API_KEY', default='') }}"
+      OPENROUTER_API_KEY: "{{ lookup('env', 'OPENROUTER_API_KEY', default='') }}"
+    # Temporal worker uses the same release/venv/env as the API.
+    app_extra_units:
+      - name: ops-router-worker
+        description: "Ops router Temporal worker"
+        working_dir: "/opt/ops-router/current/services/ops-router"
+        exec: "/opt/ops-router/current/venv/bin/python -u worker.py"
+        restart: always
+        env: *ops_router_env
+        env_secrets: *ops_router_secrets
+  pre_tasks:
+    - name: Check distribution is supported
+      assert:
+        that:
+          - ansible_distribution in ['Debian', 'Ubuntu']
+        fail_msg: "app_systemd requires Debian or Ubuntu, got {{ ansible_distribution }} {{ ansible_distribution_version }}"
+  roles:
+    - common
+    - temporal
+    - app_systemd

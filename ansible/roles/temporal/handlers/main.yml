@@ -1,0 +1,5 @@
+---
+- name: apply temporal compose
+  command: >-
+    docker compose -f {{ temporal_dir }}/docker-compose.yml up -d
+    --remove-orphans

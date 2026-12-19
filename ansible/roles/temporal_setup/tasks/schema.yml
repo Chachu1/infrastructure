@@ -1,0 +1,59 @@
+---
+# Runs on the ops-router LXC after the temporal role has installed Docker and
+# rendered /opt/temporal/docker-compose.yml. Applies the Temporal Postgres
+# schema to both stores using the pinned admin-tools image. Idempotent.
+
+- name: Require the Temporal Postgres password
+  assert:
+    that:
+      - temporal_postgres_password | length > 0
+    fail_msg: "TEMPORAL_POSTGRES_PASSWORD must be set before applying the Temporal schema."
+    quiet: true
+
+- name: Check Docker is installed
+  command: docker --version
+  changed_when: false
+
+- name: Check the Temporal compose stack was provisioned
+  stat:
+    path: "{{ temporal_dir }}/docker-compose.yml"
+  register: temporal_compose_file
+  failed_when: not temporal_compose_file.stat.exists
+
+- name: Apply Temporal schema to both Postgres stores
+  shell: |
+    set -euo pipefail
+
+    run_sql() {
+      local db="$1"
+      shift
+      docker run --rm --network host \
+        -e SQL_PASSWORD="$TEMPORAL_POSTGRES_PASSWORD" \
+        --entrypoint temporal-sql-tool \
+        {{ temporal_tools_image }} \
+        --plugin postgres12 \
+        --ep {{ temporal_postgres_host }} \
+        -u {{ temporal_postgres_user }} \
+        -p {{ temporal_postgres_port }} \
+        --db "$db" "$@"
+    }
+
+    apply_schema() {
+      local db="$1" dir="$2" out
+      if ! out=$(run_sql "$db" setup-schema -v 0.0 2>&1); then
+        printf '%s\n' "$out" >&2
+        if ! grep -Eqi 'already exists|already setup' <<<"$out"; then
+          return 1
+        fi
+      fi
+      run_sql "$db" update-schema -d "$dir"
+    }
+
+    apply_schema {{ temporal_postgres_db }} {{ temporal_schema_root }}/temporal/versioned
+    apply_schema {{ temporal_postgres_visibility_db }} {{ temporal_schema_root }}/visibility/versioned
+  args:
+    executable: /bin/bash
+  environment:
+    TEMPORAL_POSTGRES_PASSWORD: "{{ temporal_postgres_password }}"
+  changed_when: false
+  no_log: true

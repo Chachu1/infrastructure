@@ -397,6 +397,24 @@ locals {
       internal_dns = "spec-rebuild"
     }
 
+    # Ops router: authenticated webhook ingress + Temporal worker, plus a
+    # private Temporal server/UI stack. Temporal uses its own databases
+    # (`temporal`, `temporal_visibility`) on the existing Postgres LXC .20.
+    # Caddy only exposes the two public webhook paths; `/webhooks/graylog`
+    # stays internal and Temporal gRPC/UI bind loopback on the LXC.
+    ops-router = {
+      vm_id        = 288
+      cores        = 2
+      memory       = 8192
+      disk         = 20
+      distro       = "ubuntu"
+      ip           = "10.0.0.88/24"
+      domain       = "ops.mhlab.me"
+      port         = 8014
+      internal_dns = "ops-router"
+      public_paths = ["/webhooks/sns", "/webhooks/github"]
+    }
+
     # Example VM (uncomment to add a VM service):
     # my-vm = {
     #   type   = "vm"

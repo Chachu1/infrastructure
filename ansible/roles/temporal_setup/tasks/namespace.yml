@@ -1,0 +1,38 @@
+---
+# Runs on the ops-router LXC after the schema is in place and the Temporal
+# server container is serving. Registers the namespace the ops-router app and
+# worker use (TEMPORAL_NAMESPACE=ops-router). Idempotent.
+
+- name: Wait for Temporal and register the ops-router namespace
+  shell: |
+    set -euo pipefail
+    run_temporal() {
+      docker run --rm --network host \
+        -e TEMPORAL_ADDRESS={{ temporal_grpc_address }} \
+        -e TEMPORAL_CLI_ADDRESS={{ temporal_grpc_address }} \
+        --entrypoint temporal \
+        {{ temporal_tools_image }} "$@"
+    }
+
+    for i in $(seq 1 90); do
+      if run_temporal operator cluster health 2>/dev/null | grep -q SERVING; then
+        break
+      fi
+      if [ "$i" -eq 90 ]; then
+        echo "Temporal server is not SERVING at {{ temporal_grpc_address }}" >&2
+        exit 1
+      fi
+      sleep 2
+    done
+
+    if ! run_temporal operator namespace describe --namespace {{ temporal_namespace }} >/dev/null 2>&1; then
+      run_temporal operator namespace create \
+        --namespace {{ temporal_namespace }} \
+        --retention {{ temporal_namespace_retention }} \
+        --description "Price Tracker ops router"
+      echo "namespace-created"
+    fi
+  args:
+    executable: /bin/bash
+  register: temporal_namespace_registration
+  changed_when: "'namespace-created' in temporal_namespace_registration.stdout"

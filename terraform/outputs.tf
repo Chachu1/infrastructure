@@ -64,6 +64,7 @@ output "services" {
       scheme          = try(svc.scheme, "http")
       app_domains     = try(svc.app_domains, [])
       wildcard_domain = try(svc.wildcard_domain, "")
+      public_paths    = try(svc.public_paths, [])
     } if try(svc.domain, "") != ""
   }
 }

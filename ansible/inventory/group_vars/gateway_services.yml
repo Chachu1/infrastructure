@@ -27,6 +27,13 @@ caddy_hosts:
   domain: jobs.mhlab.me
   port: 8001
   scheme: http
+- backend: 10.0.0.88
+  domain: ops.mhlab.me
+  port: 8014
+  public_paths:
+  - /webhooks/sns
+  - /webhooks/github
+  scheme: http
 - backend: 10.0.0.1
   domain: proxmox.mhlab.me
   port: 8006
@@ -65,6 +72,7 @@ dns_records:
   job-tracker-api: 10.0.0.63
   llm-drain: 10.0.0.79
   local-scraper: 10.0.0.68
+  ops-router: 10.0.0.88
   pbs-primary: 10.0.0.86
   pdm: 10.0.0.85
   pdp-enricher: 10.0.0.73

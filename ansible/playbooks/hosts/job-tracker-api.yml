@@ -58,6 +58,12 @@
       SCRAPE_DISPATCHER_INTERVAL_SECONDS: "15"
       RUN_DEADLINE_HOURS: "12"
       MATCHER_V3_MIN_RUN_AGE_SECONDS: "120"
+      # Guarded ops-router force-complete endpoint switch (default off; must
+      # match the ops-router flag).
+      OPS_ROUTER_FORCE_COMPLETE_ENABLED: "{{ lookup('env', 'OPS_ROUTER_FORCE_COMPLETE_ENABLED', default='false') }}"
+    app_secrets:
+      # Narrow bearer accepted only by /runs/{trigger_id}/force-complete-guarded.
+      OPS_ROUTER_FORCE_COMPLETE_TOKEN: "{{ lookup('env', 'OPS_ROUTER_FORCE_COMPLETE_TOKEN', default='') }}"
   pre_tasks:
     - name: Check distribution is supported
       assert:

@@ -1,0 +1,18 @@
+---
+# Least-privilege roles/grants for the ops-router application on the existing
+# Postgres LXC (10.0.0.20). Runs after Price_Tracker sql/086_ops_router.sql has
+# created schema `ops_router` and its tables in the app database (`postgres`).
+#
+# Roles:
+#   ops_router_app         -> runtime API/worker; schema ops_router only;
+#                             ops_router_audit is append-only (SELECT/INSERT)
+#   ops_router_pipeline_ro -> read-only SELECT on pipeline_runs,
+#                             pipeline_tasks, scrape_job_catalog; no ops_router
+ops_router_pg_database: postgres
+ops_router_pg_schema: "ops_router"
+ops_router_pg_user: "ops_router_app"
+ops_router_pipeline_pg_user: "ops_router_pipeline_ro"
+ops_router_pg_host: "10.0.0.20"
+ops_router_pg_port: 5432
+ops_router_pg_password: "{{ lookup('env', 'OPS_ROUTER_PG_PASSWORD', default='') }}"
+ops_router_pipeline_pg_password: "{{ lookup('env', 'OPS_ROUTER_PIPELINE_PG_PASSWORD', default='') }}"
