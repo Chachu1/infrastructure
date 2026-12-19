@@ -1,6 +1,6 @@
 ---
 # pdp-enricher - LLM enrichment worker (native systemd + venv), LXC.
-# Reads PDP JSON from S3, calls OpenRouter to fill spec gaps, writes back to PG.
+# Reads PDP JSON from S3, calls OpenCode Go to fill spec gaps, writes back to PG.
 # No browser/Chromium needed. Internal worker, no HTTP listener; health checked
 # via systemd active.
 # Run standalone: ansible-playbook playbooks/hosts/pdp-enricher.yml

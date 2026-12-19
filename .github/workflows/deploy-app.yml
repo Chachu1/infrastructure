@@ -102,6 +102,7 @@ jobs:
           # OPENROUTER_API_KEY is the fallback the deploy vars accept.
           OPENROUTER_MATCHER_KEY: ${{ secrets.OPENROUTER_MATCHER_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           SCRAPE_PROXY_URL: ${{ vars.SCRAPE_PROXY_URL || secrets.SCRAPE_PROXY_URL }}
           # Consumer-only token for proxy-lease mode (never the admin token).
           PROXY_ORCHESTRATOR_TOKEN: ${{ secrets.PROXY_ORCHESTRATOR_TOKEN }}
