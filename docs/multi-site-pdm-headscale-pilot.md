@@ -78,6 +78,12 @@ Grants (deny-by-default):
 - inter-site guest subnets `10.0.{0,1,2}.0/24` mesh: tcp/22, 8006, 8007, 5432
   (both directions between each site pair); `10.0.0.0/24` -> `tag:pve`
   tcp/22, 8006. Temporary `tcp:5201` iperf grant was removed after the test.
+- `*` (all tailnet nodes and approved subnets) -> `10.0.0.0/24` all protocols
+  and ports: any tailnet client can reach all germany1 LXCs/VMs by their
+  `10.0.0.x` address (added 2026-12-19). Clients must accept routes
+  (`tailscale set --accept-routes`), and the gateway LXC postrouting returns
+  traffic destined to `100.64.0.0/10`, `10.0.1.0/24`, and `10.0.2.0/24`
+  without masquerade so replies keep the guest source IP.
 
 Back up `/etc/headscale` and `/var/lib/headscale` before upgrades.
 

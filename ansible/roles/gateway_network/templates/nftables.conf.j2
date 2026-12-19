@@ -65,6 +65,14 @@ table ip nat {
         # them to this gateway breaks the DNAT return path (DERP netcheck).
         ip saddr {{ headscale_ip }} oifname "eth0" return
 
+        # Preserve replies to tailnet clients and routed site subnets.
+        # Guests on vmbr1 use this gateway LXC as their default gateway;
+        # masquerading replies to 10.0.0.10 makes tailnet/subnet clients
+        # drop them (asymmetric source address).
+        ip daddr {{ tailnet_subnet }} return
+        ip daddr 10.0.1.0/24 return
+        ip daddr 10.0.2.0/24 return
+
         # Masquerade outgoing traffic from private network to internet via Proxmox host
         ip saddr {{ private_subnet }} oifname "eth0" masquerade
     }
