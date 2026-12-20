@@ -42,7 +42,7 @@ standalone. Uses `common` + `issue_agent_runner` role:
   standard and satisfies the package's `os: linux`, `cpu: x64` metadata.
 - Installs pinned `uv` `0.14.0` at `/usr/local/bin/uv`.
 - Installs pinned OpenCode CLI globally: `npm install -g @opencode/cli@2.5.1`.
-- Installs pinned GitHub Actions runner `2.319.1` (SHA-256 verified archive)
+- Installs pinned GitHub Actions runner `2.339.1` (SHA-256 verified archive)
   under `/home/issueagent/actions-runner`, owned by `issueagent`.
 - Registers the runner once using `GITHUB_RUNNER_TOKEN` (one-time registration
   token). Registration is skipped when `.runner` already exists, so re-runs are

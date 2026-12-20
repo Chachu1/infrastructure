@@ -190,7 +190,7 @@
     executable: /bin/bash
   changed_when: false
 
-# ── GitHub Actions runner 2.319.1 ──────────────────────────────────────────
+# ── GitHub Actions runner 2.339.1 ──────────────────────────────────────────
 - name: Create runner install directory
   file:
     path: "{{ issue_agent_runner_install_dir }}"
@@ -203,6 +203,21 @@
   stat:
     path: "{{ issue_agent_runner_install_dir }}/.issue-agent-runner-version"
   register: issue_agent_runner_version_marker
+
+- name: Read runner version marker when present
+  slurp:
+    src: "{{ issue_agent_runner_install_dir }}/.issue-agent-runner-version"
+  register: issue_agent_runner_version_file
+  when: issue_agent_runner_version_marker.stat.exists
+
+- name: Determine whether the pinned runner version must be unpacked
+  set_fact:
+    issue_agent_runner_needs_unpack: >-
+      {{
+        not issue_agent_runner_version_marker.stat.exists
+        or (issue_agent_runner_version_file.content | default('') | b64decode | trim)
+           != issue_agent_runner_version
+      }}
 
 - name: Download pinned GitHub Actions runner archive
   shell: |
@@ -220,13 +235,7 @@
     executable: /bin/bash
   register: issue_agent_runner_archive_download
   changed_when: "'cached' not in issue_agent_runner_archive_download.stdout"
-  when: not issue_agent_runner_version_marker.stat.exists
-
-- name: Read runner version marker when present
-  slurp:
-    src: "{{ issue_agent_runner_install_dir }}/.issue-agent-runner-version"
-  register: issue_agent_runner_version_file
-  when: issue_agent_runner_version_marker.stat.exists
+  when: issue_agent_runner_needs_unpack | bool
 
 - name: Unpack GitHub Actions runner
   unarchive:
@@ -235,9 +244,7 @@
     remote_src: true
     owner: "{{ issue_agent_user }}"
     group: "{{ issue_agent_group }}"
-  when: >-
-    not issue_agent_runner_version_marker.stat.exists or
-    (issue_agent_runner_version_file.content | default('') | b64decode | trim) != issue_agent_runner_version
+  when: issue_agent_runner_needs_unpack | bool
 
 - name: Record unpacked runner version
   copy:
@@ -246,9 +253,7 @@
     owner: "{{ issue_agent_user }}"
     group: "{{ issue_agent_group }}"
     mode: "0644"
-  when: >-
-    not issue_agent_runner_version_marker.stat.exists or
-    (issue_agent_runner_version_file.content | default('') | b64decode | trim) != issue_agent_runner_version
+  when: issue_agent_runner_needs_unpack | bool
 
 - name: Ensure clean runner workspace directory exists
   file:

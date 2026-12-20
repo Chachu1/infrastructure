@@ -10,7 +10,7 @@ VMID 289). Applied by `ansible/playbooks/hosts/issue-agent.yml` (imported by
 - Toolchain: `git`, `curl`, `jq`, `gh`, Python 3 + venv/build tools,
   `postgresql-client`, Node.js 20 + npm (NodeSource), pinned `uv` `0.14.0`,
   pinned OpenCode CLI `@opencode/cli@2.5.1`.
-- Runner: GitHub Actions runner `2.319.1` (SHA-256 verified) installed in
+- Runner: GitHub Actions runner `2.339.1` (SHA-256 verified) installed in
   `/home/issueagent/actions-runner`, registered once to
   `https://github.com/Chachu1/Price_Tracker` as `price-tracker-issue-agent`
   with the custom label `issue-agent` (runner auto-adds `self-hosted`, `Linux`,
