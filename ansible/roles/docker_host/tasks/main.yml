@@ -40,6 +40,22 @@
     state: started
     enabled: yes
 
+- name: Install Docker outbound NAT unit
+  copy:
+    src: docker-outbound-nat.service
+    dest: /etc/systemd/system/docker-outbound-nat.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: reload docker outbound nat
+
+- name: Ensure Docker outbound NAT unit is enabled and active
+  systemd:
+    name: docker-outbound-nat.service
+    daemon_reload: true
+    enabled: true
+    state: started
+
 - name: Ensure /etc/docker directory exists
   file:
     path: /etc/docker

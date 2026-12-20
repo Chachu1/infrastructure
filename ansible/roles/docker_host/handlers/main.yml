@@ -1,0 +1,6 @@
+---
+- name: reload docker outbound nat
+  systemd:
+    name: docker-outbound-nat.service
+    daemon_reload: true
+    state: restarted
