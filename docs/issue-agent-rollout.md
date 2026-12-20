@@ -129,7 +129,7 @@ Postgres play on `postgres` and the Graylog play on `graylog`.
 | `ISSUE_AGENT_PG_PASSWORD` | Secret | Setup playbook | Password for Postgres role `issue_agent_ro`; generate 32+ random chars. Also used to construct Price_Tracker `ISSUE_AGENT_PG_DSN`. |
 | `GRAYLOG_READ_PASSWORD` | Secret | Setup playbook | Password for Graylog user `issue-agent-reader` (min 16 chars); same value is Price_Tracker `GRAYLOG_READ_TOKEN`. |
 | `GRAYLOG_READ_USER` | Variable | Optional | Override Graylog username; default `issue-agent-reader` (must match Price_Tracker). |
-| `GITHUB_RUNNER_TOKEN` | Secret | First registration only | One-time GitHub runner registration token for `Chachu1/Price_Tracker` (Repo → Settings → Actions → Runners → New self-hosted runner). Short-lived; forwarded by `deploy.yml`; can be removed after `.runner` exists. |
+| `ISSUE_AGENT_RUNNER_TOKEN` | Secret | First registration only | One-time GitHub runner registration token for `Chachu1/Price_Tracker` (Repo → Settings → Actions → Runners → New self-hosted runner). Short-lived; forwarded by `deploy.yml` to Ansible as `GITHUB_RUNNER_TOKEN`; can be removed after `.runner` exists. |
 
 Generate values locally (do not echo into logs):
 
