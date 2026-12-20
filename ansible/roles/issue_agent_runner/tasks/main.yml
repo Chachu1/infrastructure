@@ -67,13 +67,16 @@
     mode: "0755"
 
 # ── GitHub CLI (gh) ────────────────────────────────────────────────────────
-- name: Add GitHub CLI APT keyring
-  get_url:
-    url: https://cli.github.com/packages/githubcli-archive-keyring.gpg
-    dest: /etc/apt/keyrings/githubcli-archive-keyring.gpg
-    owner: root
-    group: root
-    mode: "0644"
+- name: Download GitHub CLI APT keyring
+  shell: |
+    set -euo pipefail
+    tmp="$(mktemp)"
+    trap 'rm -f "$tmp"' EXIT
+    curl -fsSL --retry 3 https://cli.github.com/packages/githubcli-archive-keyring.gpg -o "$tmp"
+    install -o root -g root -m 0644 "$tmp" /etc/apt/keyrings/githubcli-archive-keyring.gpg
+  args:
+    executable: /bin/bash
+  changed_when: true
 
 - name: Add GitHub CLI APT repository
   apt_repository:
@@ -202,11 +205,21 @@
   register: issue_agent_runner_version_marker
 
 - name: Download pinned GitHub Actions runner archive
-  get_url:
-    url: "{{ issue_agent_runner_archive_url }}"
-    dest: "/tmp/actions-runner-linux-x64-{{ issue_agent_runner_version }}.tar.gz"
-    checksum: "sha256:{{ issue_agent_runner_archive_sha256 }}"
-    mode: "0644"
+  shell: |
+    set -euo pipefail
+    dest="/tmp/actions-runner-linux-x64-{{ issue_agent_runner_version }}.tar.gz"
+    expected="{{ issue_agent_runner_archive_sha256 }}"
+    if [ -f "$dest" ] && printf '%s  %s\n' "$expected" "$dest" | sha256sum -c - >/dev/null 2>&1; then
+      echo "cached"
+    else
+      curl -fsSL --retry 3 "{{ issue_agent_runner_archive_url }}" -o "$dest"
+      printf '%s  %s\n' "$expected" "$dest" | sha256sum -c -
+    fi
+    chmod 0644 "$dest"
+  args:
+    executable: /bin/bash
+  register: issue_agent_runner_archive_download
+  changed_when: "'cached' not in issue_agent_runner_archive_download.stdout"
   when: not issue_agent_runner_version_marker.stat.exists
 
 - name: Read runner version marker when present
