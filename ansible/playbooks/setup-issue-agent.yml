@@ -1,0 +1,63 @@
+---
+# Explicit one-time/optional external setup for the generic Price_Tracker
+# issue-agent runner (the dedicated LXC/host/runner itself is provisioned by
+# playbooks/site.yml -> hosts/issue-agent.yml).
+# NOT imported by site.yml. Safe to re-run for password rotation and grant
+# reconciliation. No admin credential is delivered to the issue-agent runner.
+#
+#   cd ansible
+#   ISSUE_AGENT_PG_PASSWORD=... \
+#   GRAYLOG_READ_PASSWORD=... \
+#   ansible-playbook playbooks/setup-issue-agent.yml
+#
+# Optional: GRAYLOG_READ_USER (default issue-agent-reader).
+#
+# Postgres play (host postgres / 10.0.0.20):
+#   - creates/reconciles read-only login role `issue_agent_ro`
+#     (NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS,
+#      default_transaction_read_only=on, search_path public, ops_router, pg_catalog)
+#   - CONNECT on postgres, USAGE (no CREATE) on public + ops_router, SELECT on
+#     all existing tables and ALTER DEFAULT PRIVILEGES SELECT for future tables
+#     created by pricetracker/postgres; no write privileges
+# Graylog play (host graylog / 10.0.0.72):
+#   - creates/reconciles local user `issue-agent-reader` with only the built-in
+#     Reader role and the GRAYLOG_READ_PASSWORD password
+#   - verifies message search works and user-management API returns 403
+
+- name: Provision read-only Postgres access for issue-agent
+  hosts: postgres
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Wait for SSH
+      wait_for_connection:
+        timeout: 60
+
+    - name: Ensure Python is installed
+      raw: which python3 || (apt-get update -qq || true; apt-get install -y -qq python3)
+      changed_when: false
+
+    - name: Configure issue-agent read-only Postgres role and grants
+      include_role:
+        name: issue_agent_db
+        tasks_from: postgres.yml
+
+- name: Provision read-only Graylog reader for issue-agent
+  hosts: graylog
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Wait for SSH
+      wait_for_connection:
+        timeout: 60
+
+    - name: Ensure Python is installed
+      raw: which python3 || (apt-get update -qq || true; apt-get install -y -qq python3)
+      changed_when: false
+
+    - name: Gather facts
+      setup:
+
+    - name: Configure issue-agent read-only Graylog user
+      include_role:
+        name: issue_agent_graylog

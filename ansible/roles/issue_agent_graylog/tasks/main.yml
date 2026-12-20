@@ -1,0 +1,28 @@
+---
+# Runs on the Graylog LXC (10.0.0.72 / host `graylog`). Reads the local
+# root-only admin secret and calls the Graylog API on loopback to reconcile the
+# dedicated read-only reader user. No admin credential reaches the runner.
+
+- name: Require Graylog read-only user password
+  assert:
+    that:
+      - issue_agent_graylog_read_password | length >= 16
+      - issue_agent_graylog_read_user | length > 0
+    fail_msg: >-
+      GRAYLOG_READ_PASSWORD (at least 16 characters) and GRAYLOG_READ_USER must
+      be set before provisioning the Graylog read-only user.
+    quiet: true
+  no_log: true
+
+- name: Ensure dedicated read-only Graylog user with Reader role
+  script: ensure_graylog_reader.py
+  environment:
+    GRAYLOG_URL: "{{ issue_agent_graylog_url }}"
+    GRAYLOG_ADMIN_SECRETS_FILE: "{{ issue_agent_graylog_secrets_file }}"
+    GRAYLOG_ADMIN_USER: "{{ issue_agent_graylog_admin_user }}"
+    GRAYLOG_READ_USER: "{{ issue_agent_graylog_read_user }}"
+    GRAYLOG_READ_PASSWORD: "{{ issue_agent_graylog_read_password }}"
+    GRAYLOG_READ_ROLE: "{{ issue_agent_graylog_read_role }}"
+  register: issue_agent_graylog_provision
+  changed_when: "'changed=true' in issue_agent_graylog_provision.stdout"
+  no_log: true

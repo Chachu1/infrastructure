@@ -1,0 +1,42 @@
+---
+# issue-agent - dedicated internal self-hosted GitHub Actions runner for the
+# generic Price_Tracker issue agent (LXC 10.0.0.89, VMID 289, no public route).
+#
+# The runner process runs as the dedicated non-sudo `issueagent` OS user with no
+# production SSH keys. Workflow credentials (model API key, read-only Postgres
+# DSN, Graylog read-only credential) are supplied per job from GitHub secrets;
+# nothing production-sensitive is stored on the LXC.
+#
+# Run standalone: ansible-playbook playbooks/hosts/issue-agent.yml
+# First registration uses the one-time GITHUB_RUNNER_TOKEN registration token
+# from the environment. Re-runs skip registration once .runner exists.
+
+- name: Bootstrap issue-agent
+  hosts: issue-agent
+  gather_facts: false
+  tasks:
+    - name: Wait for SSH
+      wait_for_connection:
+        timeout: 60
+
+    - name: Install Python (for Ansible bootstrap)
+      raw: which python3 || (apt-get update -qq || true; apt-get install -y -qq python3)
+      changed_when: false
+
+    - name: Gather facts
+      setup:
+
+- name: Configure issue-agent runner
+  hosts: issue-agent
+  become: true
+  vars:
+    dns_configured: true
+  pre_tasks:
+    - name: Check distribution is supported
+      assert:
+        that:
+          - ansible_distribution in ['Debian', 'Ubuntu']
+        fail_msg: "issue-agent requires Debian or Ubuntu, got {{ ansible_distribution }} {{ ansible_distribution_version }}"
+  roles:
+    - common
+    - issue_agent_runner

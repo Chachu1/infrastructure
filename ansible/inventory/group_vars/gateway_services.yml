@@ -69,6 +69,7 @@ dns_records:
   group-materializer: 10.0.0.82
   headscale: 10.0.0.84
   headscale-ui: 10.0.0.87
+  issue-agent: 10.0.0.89
   job-tracker-api: 10.0.0.63
   llm-drain: 10.0.0.79
   local-scraper: 10.0.0.68

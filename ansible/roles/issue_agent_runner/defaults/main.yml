@@ -1,0 +1,53 @@
+---
+# Dedicated GitHub Actions runner for the generic Price_Tracker issue agent.
+# Provisions a non-sudo `issueagent` user, coding-agent toolchain (Node 20,
+# Python/uv, build tools, gh, Postgres client, pinned OpenCode CLI) and the
+# pinned GitHub Actions runner registered to Chachu1/Price_Tracker as
+# `price-tracker-issue-agent`.
+
+issue_agent_user: issueagent
+issue_agent_group: issueagent
+issue_agent_home: "/home/{{ issue_agent_user }}"
+
+issue_agent_runner_version: "2.319.1"
+issue_agent_runner_archive_url: >-
+  https://github.com/actions/runner/releases/download/v{{ issue_agent_runner_version }}/actions-runner-linux-x64-{{ issue_agent_runner_version }}.tar.gz
+issue_agent_runner_archive_sha256: "3f6efb7488a183e291fc2c62876e14c9ee732864173734facc85a1bfb1744464"
+issue_agent_runner_repo_url: "https://github.com/Chachu1/Price_Tracker"
+issue_agent_runner_name: "price-tracker-issue-agent"
+# The runner automatically adds self-hosted, Linux and X64; the custom label
+# below yields the selector labels self-hosted, Linux, X64, issue-agent.
+issue_agent_runner_custom_labels: "issue-agent"
+issue_agent_runner_install_dir: "{{ issue_agent_home }}/actions-runner"
+issue_agent_runner_service_slug: "Chachu1-Price_Tracker"
+issue_agent_runner_service_name: "actions.runner.{{ issue_agent_runner_service_slug }}.{{ issue_agent_runner_name }}.service"
+# One-time GitHub Actions runner registration token. Only consulted when
+# .runner is absent. Never logged.
+issue_agent_runner_token: "{{ lookup('env', 'GITHUB_RUNNER_TOKEN', default='') }}"
+
+issue_agent_node_major: "20"
+issue_agent_uv_version: "0.14.0"
+issue_agent_opencode_version: "2.5.1"
+
+issue_agent_apt_packages:
+  - ca-certificates
+  - curl
+  - wget
+  - git
+  - jq
+  - unzip
+  - xz-utils
+  - gnupg
+  - lsb-release
+  - apt-transport-https
+  - openssh-client
+  - python3
+  - python3-venv
+  - python3-pip
+  - python3-dev
+  - build-essential
+  - pkg-config
+  - libffi-dev
+  - libssl-dev
+  - libpq-dev
+  - postgresql-client

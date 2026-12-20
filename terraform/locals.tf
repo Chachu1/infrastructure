@@ -415,6 +415,20 @@ locals {
       public_paths = ["/webhooks/sns", "/webhooks/github"]
     }
 
+    # Dedicated runner for the generic Price_Tracker issue agent. Internal
+    # only: no domain or Caddy route. The `issueagent` OS user has no sudo,
+    # no production SSH keys and only read-only Postgres/Graylog credentials
+    # supplied per workflow run. See docs/issue-agent-rollout.md.
+    issue-agent = {
+      vm_id        = 289
+      cores        = 4
+      memory       = 8192
+      disk         = 30
+      distro       = "ubuntu"
+      ip           = "10.0.0.89/24"
+      internal_dns = "issue-agent"
+    }
+
     # Example VM (uncomment to add a VM service):
     # my-vm = {
     #   type   = "vm"
