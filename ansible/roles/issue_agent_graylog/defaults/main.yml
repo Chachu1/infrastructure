@@ -1,0 +1,12 @@
+---
+# Read-only Graylog reader for the generic Price_Tracker issue agent.
+# Provisioned by playbooks/setup-issue-agent.yml on the Graylog LXC (280).
+# The admin password is read locally from root-only /opt/graylog/.secrets by
+# the provisioning script; it is never printed or delivered to the runner.
+
+issue_agent_graylog_url: "http://127.0.0.1:9000"
+issue_agent_graylog_secrets_file: "/opt/graylog/.secrets"
+issue_agent_graylog_admin_user: "admin"
+issue_agent_graylog_read_user: "{{ lookup('env', 'GRAYLOG_READ_USER', default='issue-agent-reader') }}"
+issue_agent_graylog_read_password: "{{ lookup('env', 'GRAYLOG_READ_PASSWORD', default='') }}"
+issue_agent_graylog_read_role: "Reader"

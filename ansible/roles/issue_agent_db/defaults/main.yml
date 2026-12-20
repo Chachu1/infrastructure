@@ -1,0 +1,18 @@
+---
+# Read-only Postgres role/grants for the generic Price_Tracker issue agent on
+# the existing Postgres LXC (10.0.0.20, DB `postgres`). Run explicitly via
+# playbooks/setup-issue-agent.yml. Idempotent; safe to re-run for password
+# rotation and grant reconciliation.
+
+issue_agent_pg_database: postgres
+issue_agent_pg_user: "issue_agent_ro"
+issue_agent_pg_host: "10.0.0.20"
+issue_agent_pg_port: 5432
+issue_agent_pg_password: "{{ lookup('env', 'ISSUE_AGENT_PG_PASSWORD', default='') }}"
+# Schema owners whose future tables should automatically be SELECT-able.
+issue_agent_pg_default_privilege_owners:
+  - pricetracker
+  - postgres
+issue_agent_pg_schemas:
+  - public
+  - ops_router

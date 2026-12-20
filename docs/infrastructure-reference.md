@@ -105,6 +105,7 @@ in the public path for application services.
 | `10.0.0.80`     |  proxy-orchestrator | Private proxy control plane (10.0.0.80:8080) |
 | `10.0.0.81`     |  flaresolverr   |  Pinned private shared FlareSolverr (10.0.0.81:8191) |
 | `10.0.0.88`     |  ops-router     |  Ops webhook ingress + private Temporal stack (ops.mhlab.me:8014, webhook paths only) |
+| `10.0.0.89`     |  issue-agent    |  Dedicated internal GitHub Actions runner for Price_Tracker issue agent (no public route; see `docs/issue-agent-rollout.md`) |
 | `10.0.0.11-19`  |  —              |  Reserved for web applications     |
 | `10.0.0.21-29`  |  —              |  Reserved for databases            |
 | `10.0.0.30-39`  |  —              |  Reserved for monitoring           |
@@ -150,7 +151,15 @@ Publicly routed services (Cloudflare → gateway Caddy → LXC):
 Internal-only services (no public domain): categorizer (61), transform-worker
 (65), local-scraper (68), enrichment-worker (69), pg-backup (71), pdp-enricher
 (73), carrefour-scraper (74), pvl-verifier (76), devapi (78),
-proxy-orchestrator (80), flaresolverr (81).
+proxy-orchestrator (80), flaresolverr (81), issue-agent (89).
+
+> **`issue-agent` (10.0.0.89, VMID 289)** is the dedicated internal runner for
+> the generic Price_Tracker issue agent (self-hosted GitHub Actions runner
+> `price-tracker-issue-agent`, labels `self-hosted, Linux, X64, issue-agent`).
+> It has no public domain/route, runs as the non-sudo `issueagent` user with no
+> production SSH keys, and uses read-only Postgres (`issue_agent_ro`) /
+> Graylog (`issue-agent-reader` with `Reader` role) credentials supplied per
+> workflow run. Setup and rollout: `docs/issue-agent-rollout.md`.
 
 > **`ops-router` (10.0.0.88, VMID 288)** hosts the authenticated webhook router
 > and Temporal worker plus private Temporal server/UI (loopback `7233`/`8233`).

@@ -1,0 +1,106 @@
+---
+# Runs on the Postgres LXC (10.0.0.20, host `postgres`).
+#
+# Creates/reconciles the `issue_agent_ro` login role with SELECT-only access on
+# `public` and `ops_router` in the existing application database (`postgres`),
+# plus future table default privileges for the schema-owning migration roles.
+# No write privileges, schema CREATE, role/db administration, replication,
+# superuser or RLS bypass.
+#
+# Prerequisite: Price_Tracker sql/086_ops_router.sql has created schema
+# `ops_router` (same prerequisite as setup-ops-router.yml).
+
+- name: Require issue-agent Postgres password
+  assert:
+    that:
+      - issue_agent_pg_password | length > 0
+    fail_msg: >-
+      ISSUE_AGENT_PG_PASSWORD must be set before provisioning the read-only
+      issue_agent_ro database role.
+    quiet: true
+  no_log: true
+
+- name: Ensure read-only issue-agent Postgres role and grants
+  become: true
+  become_user: postgres
+  shell: |
+    set -euo pipefail
+
+    psql_app() {
+      psql -v ON_ERROR_STOP=1 -d "{{ issue_agent_pg_database }}" "$@"
+    }
+
+    if [ "$(psql_app -tAc "SELECT (to_regnamespace('ops_router') IS NOT NULL)::int")" != "1" ]; then
+      echo "schema ops_router not found in database {{ issue_agent_pg_database }}; apply Price_Tracker sql/086_ops_router.sql first" >&2
+      exit 1
+    fi
+
+    psql_app -v ro_pw="$ISSUE_AGENT_PG_PASSWORD" <<'SQL'
+    SELECT format(
+      'CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD %L',
+      '{{ issue_agent_pg_user }}', :'ro_pw'
+    )
+    WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{{ issue_agent_pg_user }}') \gexec
+
+    SELECT format(
+      'ALTER ROLE %I WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD %L',
+      '{{ issue_agent_pg_user }}', :'ro_pw'
+    ) \gexec
+
+    -- Session-level read-only and explicit schema resolution order.
+    ALTER ROLE {{ issue_agent_pg_user }} SET default_transaction_read_only = on;
+    ALTER ROLE {{ issue_agent_pg_user }} SET search_path TO public, ops_router, pg_catalog;
+
+    -- Database access: connect only.
+    REVOKE ALL ON DATABASE {{ issue_agent_pg_database }} FROM {{ issue_agent_pg_user }};
+    GRANT CONNECT ON DATABASE {{ issue_agent_pg_database }} TO {{ issue_agent_pg_user }};
+
+    -- No CREATE on public/ops_router (from issue_agent_ro or PUBLIC); USAGE
+    -- lets the role resolve objects in both schemas for SELECT.
+    REVOKE ALL ON SCHEMA public, ops_router FROM {{ issue_agent_pg_user }};
+    GRANT USAGE ON SCHEMA public, ops_router TO {{ issue_agent_pg_user }};
+    REVOKE CREATE ON SCHEMA public, ops_router FROM {{ issue_agent_pg_user }};
+    REVOKE CREATE ON SCHEMA public, ops_router FROM PUBLIC;
+
+    -- Remove any pre-existing write privileges, then grant SELECT on all
+    -- current tables in both schemas. Sequences remain revoked.
+    REVOKE ALL ON ALL TABLES IN SCHEMA public FROM {{ issue_agent_pg_user }};
+    REVOKE ALL ON ALL TABLES IN SCHEMA ops_router FROM {{ issue_agent_pg_user }};
+    REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM {{ issue_agent_pg_user }};
+    REVOKE ALL ON ALL SEQUENCES IN SCHEMA ops_router FROM {{ issue_agent_pg_user }};
+    GRANT SELECT ON ALL TABLES IN SCHEMA public TO {{ issue_agent_pg_user }};
+    GRANT SELECT ON ALL TABLES IN SCHEMA ops_router TO {{ issue_agent_pg_user }};
+
+    -- Future tables created by Price_Tracker migrations (owner pricetracker) or
+    -- postgres should also be SELECT-only for the read-only role.
+    {% for owner in issue_agent_pg_default_privilege_owners %}
+    ALTER DEFAULT PRIVILEGES FOR ROLE {{ owner }} IN SCHEMA public GRANT SELECT ON TABLES TO {{ issue_agent_pg_user }};
+    ALTER DEFAULT PRIVILEGES FOR ROLE {{ owner }} IN SCHEMA ops_router GRANT SELECT ON TABLES TO {{ issue_agent_pg_user }};
+    {% endfor %}
+    SQL
+
+    # Verify login, session read-only mode, search_path and read/write grants
+    # using the role's own credentials (read-only; no table mutation).
+    actual="$(PGPASSWORD="$ISSUE_AGENT_PG_PASSWORD" psql \
+      -h "{{ issue_agent_pg_host }}" -p "{{ issue_agent_pg_port }}" \
+      -U "{{ issue_agent_pg_user }}" -d "{{ issue_agent_pg_database }}" \
+      -v ON_ERROR_STOP=1 -At -F '|' -c "
+        SELECT current_setting('default_transaction_read_only'),
+               current_setting('search_path'),
+               has_schema_privilege(current_user, 'public', 'CREATE'),
+               has_schema_privilege(current_user, 'ops_router', 'CREATE'),
+               has_table_privilege(current_user, 'public.pipeline_runs', 'INSERT'),
+               has_table_privilege(current_user, 'public.pipeline_runs', 'SELECT'),
+               has_table_privilege(current_user, 'ops_router.ops_incidents', 'UPDATE'),
+               has_table_privilege(current_user, 'ops_router.ops_incidents', 'SELECT');")"
+    expected="on|public, ops_router, pg_catalog|f|f|f|t|f|t"
+    if [ "$actual" != "$expected" ]; then
+      echo "unexpected issue_agent_ro session/grants: $actual (expected $expected)" >&2
+      exit 1
+    fi
+  args:
+    executable: /bin/bash
+  environment:
+    ISSUE_AGENT_PG_PASSWORD: "{{ issue_agent_pg_password }}"
+  changed_when: false
+  no_log: true
