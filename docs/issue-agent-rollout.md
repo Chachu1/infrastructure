@@ -174,6 +174,19 @@ gh variable set GRAYLOG_READ_USER --repo Chachu1/Price_Tracker --body "issue-age
 gh variable set GRAYLOG_URL --repo Chachu1/Price_Tracker --body "http://10.0.0.72:9000"
 ```
 
+Repository workflow permission: the workflow opens draft PRs with the job's
+`github.token`, so enable **Settings → Actions → General → Workflow permissions
+→ Allow GitHub Actions to create and approve pull requests**. Default workflow
+permissions can stay read-only because `.github/workflows/issue-agent.yml`
+declares explicit `contents: write`, `pull-requests: write`, and `issues: write`
+scopes. The equivalent API call is:
+
+```bash
+gh api --method PUT repos/Chachu1/Price_Tracker/actions/permissions/workflow \
+  -f default_workflow_permissions=read \
+  -F can_approve_pull_request_reviews=true
+```
+
 ### Workflow contract in Price_Tracker
 
 - Selector labels: `runs-on: [self-hosted, Linux, X64, issue-agent]`.
