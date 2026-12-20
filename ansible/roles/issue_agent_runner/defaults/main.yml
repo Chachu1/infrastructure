@@ -9,10 +9,10 @@ issue_agent_user: issueagent
 issue_agent_group: issueagent
 issue_agent_home: "/home/{{ issue_agent_user }}"
 
-issue_agent_runner_version: "2.319.1"
+issue_agent_runner_version: "2.339.1"
 issue_agent_runner_archive_url: >-
   https://github.com/actions/runner/releases/download/v{{ issue_agent_runner_version }}/actions-runner-linux-x64-{{ issue_agent_runner_version }}.tar.gz
-issue_agent_runner_archive_sha256: "3f6efb7488a183e291fc2c62876e14c9ee732864173734facc85a1bfb1744464"
+issue_agent_runner_archive_sha256: "54f810059f43463d2caf9d57fec2fc04fab8f57fd207c6d77be57ff7f07ba11f"
 issue_agent_runner_repo_url: "https://github.com/Chachu1/Price_Tracker"
 issue_agent_runner_name: "price-tracker-issue-agent"
 # The runner automatically adds self-hosted, Linux and X64; the custom label
