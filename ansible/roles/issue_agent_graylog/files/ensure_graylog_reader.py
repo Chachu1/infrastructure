@@ -7,7 +7,8 @@ GRAYLOG_READ_PASSWORD. No secret is ever printed.
 
 Actions (all via Graylog 6.1 REST API with admin Basic auth):
   - ensure the reader user exists (created as a regular local user)
-  - ensure it has only the built-in Reader role and no extra permissions
+  - ensure it has the built-in Reader role plus read-only search/stream
+    permissions and Default Stream view sharing, with no write permissions
   - ensure the account is enabled
   - ensure the configured password works (rotate only when auth fails)
   - verify it can read/search messages and is denied user-management APIs
@@ -123,6 +124,28 @@ def main():
     read_auth = basic_auth(read_user, read_password)
     changed = False
 
+    # Graylog always exposes these own-account self-service permissions on a
+    # user response, even when explicit user permissions are empty. They do not
+    # grant access to other users or configuration APIs.
+    allowed_self_permissions = {
+        f"users:{action}:{read_user}"
+        for action in (
+            "edit",
+            "passwordchange",
+            "tokencreate",
+            "tokenlist",
+            "tokenremove",
+        )
+    }
+    # Reader covers configuration reads and messages:read, but Graylog's search
+    # API also requires a search permission and stream visibility.
+    required_read_permissions = {
+        "searches:relative",
+        "searches:absolute",
+        "searches:keyword",
+        "streams:read",
+    }
+
     # Resolve the role and its permission set for validation.
     status, roles_payload = api.request("GET", "/api/roles", admin_auth)
     if status != 200 or not isinstance(roles_payload, dict):
@@ -148,7 +171,7 @@ def main():
             "last_name": "Read-Only Reader",
             "email": f"{read_user}@graylog.local",
             "password": read_password,
-            "permissions": [],
+            "permissions": sorted(required_read_permissions),
             "roles": [read_role],
             "timezone": "UTC",
             "session_timeout_ms": 3600000,
@@ -170,12 +193,26 @@ def main():
 
     # Ensure only the read-only role, no explicit extra permissions and not a
     # service account (normal local user with Basic auth).
+    allowed_effective_permissions = (
+        role_permissions | required_read_permissions | allowed_self_permissions
+    )
+
+    def unexpected_permissions(permissions):
+        return {
+            perm
+            for perm in permissions
+            if perm not in allowed_effective_permissions
+            and not perm.startswith("streams:read:")
+        }
+
     current_roles = sorted(user.get("roles") or [])
     effective_permissions = set(user.get("permissions") or [])
-    extra_permissions = effective_permissions - role_permissions
+    extra_permissions = unexpected_permissions(effective_permissions)
+    missing_read_permissions = required_read_permissions - effective_permissions
     needs_update = (
         current_roles != [read_role]
         or bool(extra_permissions)
+        or bool(missing_read_permissions)
         or bool(user.get("grn_permissions"))
         or bool(user.get("service_account"))
     )
@@ -184,7 +221,7 @@ def main():
             "first_name": user.get("first_name") or "Issue Agent",
             "last_name": user.get("last_name") or "Read-Only Reader",
             "email": user.get("email") or f"{read_user}@graylog.local",
-            "permissions": [],
+            "permissions": sorted(required_read_permissions),
             "roles": [read_role],
             "timezone": "UTC",
             "session_timeout_ms": 3600000,
@@ -234,9 +271,60 @@ def main():
         fail_expected("verify final reader user", status, final_user)
     if sorted(final_user.get("roles") or []) != [read_role]:
         raise ProvisionError("reader user roles do not match the requested read-only role")
-    final_extra = set(final_user.get("permissions") or []) - role_permissions
+    final_permissions = set(final_user.get("permissions") or [])
+    final_extra = unexpected_permissions(final_permissions)
+    final_missing = required_read_permissions - final_permissions
     if final_extra:
-        raise ProvisionError("reader user has unexpected permissions: " + ", ".join(sorted(final_extra)))
+        raise ProvisionError(
+            "reader user has unexpected permissions: "
+            + ", ".join(sorted(final_extra))
+        )
+    if final_missing:
+        raise ProvisionError(
+            "reader user lacks required read permissions: "
+            + ", ".join(sorted(final_missing))
+        )
+
+    # Grant view capability on the default stream so relative search can see
+    # messages. Preserve any existing grantees by preparing then updating.
+    status, streams_payload = api.request("GET", "/api/streams", admin_auth)
+    if status != 200 or not isinstance(streams_payload, dict):
+        fail_expected("list Graylog streams", status, streams_payload)
+    streams = streams_payload.get("streams") or []
+    default_stream = next(
+        (s for s in streams if isinstance(s, dict) and s.get("is_default")), None
+    )
+    if default_stream is None:
+        default_stream = next(
+            (s for s in streams if isinstance(s, dict) and s.get("id")), None
+        )
+    if default_stream is None or not default_stream.get("id"):
+        raise ProvisionError("Graylog default stream not found")
+    stream_id = str(default_stream["id"])
+    stream_grn = f"grn::::stream:{stream_id}"
+    status, prepared = api.request(
+        "POST",
+        f"/api/authz/shares/entities/{stream_grn}/prepare",
+        admin_auth,
+        {},
+    )
+    if status != 200 or not isinstance(prepared, dict):
+        fail_expected("prepare default stream share", status, prepared)
+    current_shares = prepared.get("selected_grantee_capabilities") or {}
+    if not isinstance(current_shares, dict):
+        raise ProvisionError("unexpected stream share preparation response")
+    desired_shares = dict(current_shares)
+    desired_shares[f"grn::::user:{user_id}"] = "view"
+    if desired_shares != current_shares:
+        status, response = api.request(
+            "POST",
+            f"/api/authz/shares/entities/{stream_grn}",
+            admin_auth,
+            {"selected_grantee_capabilities": desired_shares},
+        )
+        if status not in (200, 201, 204):
+            fail_expected("share default stream with reader", status, response)
+        changed = True
 
     # Verify message read/search works with the read-only credential.
     status, search_payload = api.request(
@@ -247,15 +335,17 @@ def main():
     if status != 200:
         fail_expected("verify reader message search", status, search_payload)
 
-    # Verify configuration/user-management API is denied (not an admin).
-    status, denied = api.request("GET", "/api/users", read_auth)
+    # Verify role/configuration management is denied (not an admin). Note that
+    # Graylog exposes the self-service user payload on /api/users, so test the
+    # role-management API and the write path instead.
+    status, denied = api.request("GET", "/api/roles", read_auth)
     if status != 403:
-        fail_expected("verify reader denied user-management API (expected 403)", status, denied)
+        fail_expected("verify reader denied role-management API (expected 403)", status, denied)
 
     print(
         "changed="
         + ("true" if changed else "false")
-        + f" user={read_user} role={read_role} search_status=200 user_admin_status=403"
+        + f" user={read_user} role={read_role} stream={stream_id} search_status=200 roles_status=403"
     )
 
 

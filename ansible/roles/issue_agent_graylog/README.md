@@ -10,7 +10,10 @@ Provisioned by `ansible/playbooks/setup-issue-agent.yml` on the Graylog LXC
 - Password: `GRAYLOG_READ_PASSWORD` (min 16 chars; same value is configured as
   the Price_Tracker `GRAYLOG_READ_TOKEN` secret and used as the HTTP Basic
   auth password)
-- Role: built-in `Reader` only. Permissions are read-only:
+- Role: built-in `Reader`, plus the minimum read-only additions
+  `searches:relative`, `searches:absolute`, `searches:keyword`, and
+  `streams:read`, with `view` on the Default Stream so searches can see
+  messages. Permissions are read-only:
   `messages:read`, `messages:analyze`, `fieldnames:read`, `inputs:read`,
   `messagecount:read`, `system:read`, `metrics:read`, etc. No `users:*`,
   `roles:*`, pipeline/input/dashboard/event-definition writes.
@@ -23,7 +26,7 @@ Provisioned by `ansible/playbooks/setup-issue-agent.yml` on the Graylog LXC
 Idempotency: the script checks roles/permissions/account status, verifies the
 read-only password by authenticating, and only updates/rotates when needed. It
 verifies `/api/system` + `/api/search/universal/relative` return 200 and
-`/api/users` returns 403 for the reader.
+`/api/roles` returns 403 for the reader.
 
 Manual fallback: in the Graylog UI (`https://graylog.mhlab.me`, admin login)
 open System → Users and Teams, create/edit local user `issue-agent-reader`,
