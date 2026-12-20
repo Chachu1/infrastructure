@@ -91,12 +91,15 @@ Run explicitly by `ansible/playbooks/setup-issue-agent.yml` on `graylog`
   `http://127.0.0.1:9000` with admin Basic auth.
 - Creates/reconciles local user `GRAYLOG_READ_USER` (default
   `issue-agent-reader`) with password from `GRAYLOG_READ_PASSWORD` (min 16
-  chars), only the built-in `Reader` role, no explicit extra permissions, and
-  account enabled. Admin/write roles are removed if previously assigned.
+  chars), the built-in `Reader` role plus the minimum read-only additions
+  (`searches:relative`, `searches:absolute`, `searches:keyword`,
+  `streams:read`), and account enabled. It grants `view` on the default stream
+  (preserving existing grantees) so searches can see messages. Admin/write roles
+  are removed if previously assigned.
 - Only rotates the password when authentication with the configured reader
   credential fails; otherwise re-runs report `changed=false`.
 - Verifies the reader can call `/api/system` and search messages via
-  `/api/search/universal/relative`, and that user-management `/api/users`
+  `/api/search/universal/relative`, and that role-management `/api/roles`
   returns `403` (not admin/config capable).
 - Workflow contract consumes `GRAYLOG_READ_USER` + `GRAYLOG_READ_TOKEN` where
   `GRAYLOG_READ_TOKEN` is the reader **password used as the HTTP Basic auth
@@ -108,9 +111,11 @@ Run explicitly by `ansible/playbooks/setup-issue-agent.yml` on `graylog`
 
 Manual fallback if API provisioning is unavailable: log in to
 `https://graylog.mhlab.me` as admin → System → Users and Teams → create/edit
-local user `issue-agent-reader` → assign **only** the built-in `Reader` role →
-enable account → set password equal to `GRAYLOG_READ_PASSWORD`. Never place
-admin credentials on the runner.
+local user `issue-agent-reader` → assign the built-in `Reader` role and add
+permissions `searches:relative`, `searches:absolute`, `searches:keyword`,
+`streams:read` → share the **Default Stream** with `view` capability → enable
+account → set password equal to `GRAYLOG_READ_PASSWORD`. Never place admin
+credentials on the runner.
 
 ### 5. Setup playbook: `ansible/playbooks/setup-issue-agent.yml`
 
@@ -301,7 +306,7 @@ curl -fsS -u "$GRAYLOG_READ_USER:$GRAYLOG_READ_TOKEN" \
 # Must be denied (expect 403), proving not admin/config-capable:
 curl -sS -o /dev/null -w '%{http_code}\n' \
   -u "$GRAYLOG_READ_USER:$GRAYLOG_READ_TOKEN" \
-  "${GRAYLOG_URL:-http://10.0.0.72:9000}/api/users"
+  "${GRAYLOG_URL:-http://10.0.0.72:9000}/api/roles"
 ```
 
 ---
