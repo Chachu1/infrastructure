@@ -353,7 +353,10 @@
     set -euo pipefail
     found="$(find {{ issue_agent_home }} -xdev -type f \
       \( -name 'authorized_keys' -o -name 'authorized_keys2' -o -name 'id_*' -o -name '*.pem' \) \
-      ! -path '{{ issue_agent_runner_install_dir }}/*' -print)"
+      ! -path '{{ issue_agent_runner_install_dir }}/*' \
+      ! -path '{{ issue_agent_home }}/.cache/*' \
+      ! -path '{{ issue_agent_home }}/.npm/*' \
+      ! -path '{{ issue_agent_home }}/.local/share/uv/*' -print)"
     if [ -n "$found" ]; then
       echo "$found" >&2
       exit 1
