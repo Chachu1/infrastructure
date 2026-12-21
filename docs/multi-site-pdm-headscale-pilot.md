@@ -84,6 +84,8 @@ Grants (deny-by-default):
   (`tailscale set --accept-routes`), and the gateway LXC postrouting returns
   traffic destined to `100.64.0.0/10`, `10.0.1.0/24`, and `10.0.2.0/24`
   without masquerade so replies keep the guest source IP.
+- inbound to the operator workstation (`100.64.0.4/32`) on `tcp:8010` from
+  `10.0.0.0/24` and `tag:pve` (added 2026-12-21).
 
 Back up `/etc/headscale` and `/var/lib/headscale` before upgrades.
 
