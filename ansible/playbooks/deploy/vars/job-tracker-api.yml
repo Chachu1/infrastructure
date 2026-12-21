@@ -35,7 +35,7 @@ app_env_vars:
   MATCHER_TRIGGER_ENABLED: "false"
   MATCHER_V3_ENABLED: "true"
   MATCHER_V3_DRY_RUN: "false"
-  MATCHER_V3_API_URL: "http://192.168.1.171:8010"
+  MATCHER_V3_API_URL: "http://100.64.0.4:8010"
   MATCHER_V3_HTTP_TIMEOUT_S: "3600"
   MATCHER_V3_MIN_COMPLETED_AT: "2026-09-16T10:45:00Z"
   # Insurance while the per-task deadline watchdog lands: paced queues (see
