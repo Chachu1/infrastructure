@@ -29,8 +29,8 @@
       echo "ops_router schema/tables/sequence not found; apply Price_Tracker sql/086_ops_router.sql with the admin PG_DSN first" >&2
       exit 1
     fi
-    if [ "$(psql_app -tAc "SELECT (to_regclass('public.pipeline_runs') IS NOT NULL AND to_regclass('public.pipeline_tasks') IS NOT NULL AND to_regclass('public.scrape_job_catalog') IS NOT NULL)::int")" != "1" ]; then
-      echo "pipeline_runs, pipeline_tasks and scrape_job_catalog must exist in database {{ ops_router_pg_database }}" >&2
+    if [ "$(psql_app -tAc "SELECT (to_regclass('public.pipeline_runs') IS NOT NULL AND to_regclass('public.pipeline_tasks') IS NOT NULL AND to_regclass('public.scrape_job_catalog') IS NOT NULL AND to_regclass('public.price_verification_jobs') IS NOT NULL AND to_regclass('public.price_proof_jobs') IS NOT NULL)::int")" != "1" ]; then
+      echo "pipeline_runs, pipeline_tasks, scrape_job_catalog, price_verification_jobs and price_proof_jobs must exist in database {{ ops_router_pg_database }}" >&2
       exit 1
     fi
 
@@ -86,8 +86,12 @@
     GRANT CONNECT ON DATABASE {{ ops_router_pg_database }} TO {{ ops_router_pg_user }}, {{ ops_router_pipeline_pg_user }};
     GRANT USAGE ON SCHEMA public TO {{ ops_router_pipeline_pg_user }};
     REVOKE CREATE ON SCHEMA public FROM {{ ops_router_pipeline_pg_user }};
-    REVOKE ALL ON TABLE public.pipeline_runs, public.pipeline_tasks, public.scrape_job_catalog FROM {{ ops_router_pipeline_pg_user }};
-    GRANT SELECT ON TABLE public.pipeline_runs, public.pipeline_tasks, public.scrape_job_catalog TO {{ ops_router_pipeline_pg_user }};
+    REVOKE ALL ON TABLE public.pipeline_runs, public.pipeline_tasks, public.scrape_job_catalog,
+      public.price_verification_jobs, public.price_proof_jobs
+      FROM {{ ops_router_pipeline_pg_user }};
+    GRANT SELECT ON TABLE public.pipeline_runs, public.pipeline_tasks, public.scrape_job_catalog,
+      public.price_verification_jobs, public.price_proof_jobs
+      TO {{ ops_router_pipeline_pg_user }};
     SQL
   args:
     executable: /bin/bash

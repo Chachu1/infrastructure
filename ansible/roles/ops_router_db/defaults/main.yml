@@ -7,7 +7,9 @@
 #   ops_router_app         -> runtime API/worker; schema ops_router only;
 #                             ops_router_audit is append-only (SELECT/INSERT)
 #   ops_router_pipeline_ro -> read-only SELECT on pipeline_runs,
-#                             pipeline_tasks, scrape_job_catalog; no ops_router
+#                             pipeline_tasks, scrape_job_catalog,
+#                             price_verification_jobs, price_proof_jobs;
+#                             no ops_router
 ops_router_pg_database: postgres
 ops_router_pg_schema: "ops_router"
 ops_router_pg_user: "ops_router_app"
