@@ -214,7 +214,7 @@ runs.
 - Register 2–4 self-hosted runner services (same LXC or a dedicated small LXC) with the same
   `proxmox` label; GitHub then runs up to N jobs concurrently.
 - The runner LXC is only an orchestrator (SSH/Ansible); it is mostly idle while remote LXCs
-  build. Give it 4 cores/4 GiB if running several concurrent jobs, and cap concurrency to
+  build. Give it 8 cores/4 GiB if running several concurrent jobs, and cap concurrency to
   ~4–6 so the 12-thread host does not get flooded by simultaneous builds.
 - Alternative if more runners are undesirable: have Price_Tracker dispatch **one** `deploy-batch`
   event and run a single job that launches the per-service Ansible runs in parallel with a
@@ -358,7 +358,7 @@ Also inspect `lvs`/`df` per container and host `node_load1`/PSI (`/proc/pressure
 
 ### Phase 1 — Quick wins (days, low risk)
 1. Add 3–4 runner services or a batched parallel deploy path; cap at ~4–6 concurrent deploys.
-   Verify `github-runner` LXC has enough RAM/CPU (it is already 4 cores / 4 GiB
+   Verify `github-runner` LXC has enough RAM/CPU (it is already 8 cores / 4 GiB
    RAM / 1 GiB swap / 20 GiB disk).
 2. Path-target the Deploy workflow (host/role mapping + explicit `setup-ops-router` /
    `setup-issue-agent` triggers). Do not run `site.yml` for a single-service role change.

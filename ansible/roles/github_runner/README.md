@@ -1,7 +1,7 @@
 # github_runner role
 
 Provisions the self-hosted GitHub Actions runner pool on the manually managed
-`github-runner` LXC (VMID 200, `10.0.0.2`, 4 cores / 4096 MiB RAM / 1024 MiB
+`github-runner` LXC (VMID 200, `10.0.0.2`, 8 cores / 4096 MiB RAM / 1024 MiB
 swap / 20 GiB disk).
 
 - Installs/registers the additional proxmox slots `github-runner-2`,
