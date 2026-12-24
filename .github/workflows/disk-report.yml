@@ -28,10 +28,10 @@ jobs:
           ref: main
 
       - name: Setup Proxmox SSH key
+        env:
+          PROXMOX_SSH_KEY: ${{ secrets.PROXMOX_SSH_KEY }}
         run: |
-          mkdir -p /home/runner/.ssh
-          echo "${{ secrets.PROXMOX_SSH_KEY }}" > /home/runner/.ssh/proxmox_key
-          chmod 600 /home/runner/.ssh/proxmox_key
+          "$GITHUB_WORKSPACE/scripts/install-runner-ssh-key.sh" /home/runner/.ssh/proxmox_key PROXMOX_SSH_KEY 600
 
       - name: Collect disk report
         run: |

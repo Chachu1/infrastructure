@@ -1,0 +1,40 @@
+---
+# Self-hosted GitHub Actions runner pool on the github-runner LXC
+# (VMID 200, 10.0.0.2). The first runner (`github-runner`) already existed and
+# is left untouched when its `.runner` registration file is present; the role
+# adds the remaining proxmox slots so up to four deploy jobs can run
+# concurrently.
+#
+# This LXC is manually provisioned outside Terraform, has no root SSH
+# authorized_keys, and hosts the Ansible job itself. The inventory therefore
+# targets it with `ansible_connection: local`; the playbook asserts it is
+# actually running on the github-runner host before making changes.
+
+github_runner_user: runner
+github_runner_group: runner
+github_runner_home: /home/runner
+github_runner_repo_slug: "Chachu1-infrastructure"
+github_runner_repo_url: "https://github.com/Chachu1/infrastructure"
+github_runner_labels: "proxmox"
+
+github_runner_version: "2.339.1"
+github_runner_archive_url: >-
+  https://github.com/actions/runner/releases/download/v{{ github_runner_version }}/actions-runner-linux-x64-{{ github_runner_version }}.tar.gz
+github_runner_archive_sha256: "54f810059f43463d2caf9d57fec2fc04fab8f57fd207c6d77be57ff7f07ba11f"
+github_runner_archive_path: "/tmp/actions-runner-linux-x64-{{ github_runner_version }}.tar.gz"
+
+# One-time GitHub Actions registration token. Only consulted for instances
+# that have no .runner file yet (first rollout / replacement). Never logged.
+github_runner_token: "{{ lookup('env', 'INFRA_RUNNER_TOKEN', default='') }}"
+
+# Four proxmox-labelled slots. Existing first runner keeps its existing
+# `/home/runner/actions-runner` installation; the other three are added here.
+github_runner_instances:
+  - name: github-runner
+    install_dir: "{{ github_runner_home }}/actions-runner"
+  - name: github-runner-2
+    install_dir: "{{ github_runner_home }}/actions-runner-2"
+  - name: github-runner-3
+    install_dir: "{{ github_runner_home }}/actions-runner-3"
+  - name: github-runner-4
+    install_dir: "{{ github_runner_home }}/actions-runner-4"

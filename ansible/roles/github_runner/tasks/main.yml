@@ -1,0 +1,165 @@
+---
+# Configure the self-hosted GitHub Actions runner pool on the github-runner
+# LXC. Idempotent: existing registered instances are verified but never
+# re-registered or restarted (the Ansible job itself runs on this LXC).
+
+- name: Verify runner OS user exists
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ github_runner_user }}"
+  register: github_runner_user_entry
+
+- name: Verify runner OS group exists
+  ansible.builtin.getent:
+    database: group
+    key: "{{ github_runner_group }}"
+
+- name: Ensure runner install directories exist
+  ansible.builtin.file:
+    path: "{{ item.install_dir }}"
+    state: directory
+    owner: "{{ github_runner_user }}"
+    group: "{{ github_runner_group }}"
+    mode: "0755"
+  loop: "{{ github_runner_instances }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Check which runner instances are registered
+  ansible.builtin.stat:
+    path: "{{ item.install_dir }}/.runner"
+  loop: "{{ github_runner_instances }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: github_runner_registration
+
+- name: Identify unregistered runner instances
+  ansible.builtin.set_fact:
+    github_runner_unregistered: >-
+      {{ github_runner_registration.results
+         | selectattr('stat.exists', 'equalto', false)
+         | map(attribute='item')
+         | list }}
+
+- name: Require a registration token only when a runner is unregistered
+  ansible.builtin.assert:
+    that:
+      - github_runner_token | length > 0
+    fail_msg: >-
+      INFRA_RUNNER_TOKEN must be set to register new GitHub Actions runner
+      instance(s): {{ github_runner_unregistered | map(attribute='name') | join(', ') }}.
+      Create a short-lived repo registration token with:
+      gh api -X POST repos/Chachu1/infrastructure/actions/runners/registration-token
+    quiet: true
+  when: github_runner_unregistered | length > 0
+
+- name: Ensure pinned runner archive is downloaded and verified
+  ansible.builtin.shell: |
+    set -euo pipefail
+    dest="{{ github_runner_archive_path }}"
+    expected="{{ github_runner_archive_sha256 }}"
+    if [ -f "$dest" ] && printf '%s  %s\n' "$expected" "$dest" | sha256sum -c - >/dev/null 2>&1; then
+      echo "cached"
+    else
+      tmp="${dest}.tmp"
+      curl -fsSL --retry 3 "{{ github_runner_archive_url }}" -o "$tmp"
+      printf '%s  %s\n' "$expected" "$tmp" | sha256sum -c -
+      mv -f "$tmp" "$dest"
+      echo "downloaded"
+    fi
+  args:
+    executable: /bin/bash
+  register: github_runner_archive_download
+  changed_when: "'downloaded' in github_runner_archive_download.stdout"
+  when: github_runner_unregistered | length > 0
+
+- name: Unpack runner for unregistered instances
+  ansible.builtin.unarchive:
+    src: "{{ github_runner_archive_path }}"
+    dest: "{{ item.install_dir }}"
+    remote_src: true
+    owner: "{{ github_runner_user }}"
+    group: "{{ github_runner_group }}"
+  loop: "{{ github_runner_unregistered }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Ensure runner workspace directories exist
+  ansible.builtin.file:
+    path: "{{ item.install_dir }}/_work"
+    state: directory
+    owner: "{{ github_runner_user }}"
+    group: "{{ github_runner_group }}"
+    mode: "0755"
+  loop: "{{ github_runner_instances }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Register unregistered runner instances
+  ansible.builtin.command:
+    argv:
+      - ./config.sh
+      - --url
+      - "{{ github_runner_repo_url }}"
+      - --token
+      - "{{ github_runner_token }}"
+      - --name
+      - "{{ item.name }}"
+      - --labels
+      - "{{ github_runner_labels }}"
+      - --work
+      - _work
+      - --unattended
+      - --replace
+    chdir: "{{ item.install_dir }}"
+  become: true
+  become_user: "{{ github_runner_user }}"
+  loop: "{{ github_runner_unregistered }}"
+  loop_control:
+    label: "{{ item.name }}"
+  no_log: true
+
+- name: Check which runner systemd units exist
+  ansible.builtin.stat:
+    path: "/etc/systemd/system/actions.runner.{{ github_runner_repo_slug }}.{{ item.name }}.service"
+  loop: "{{ github_runner_instances }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: github_runner_units
+
+- name: Install missing runner systemd services
+  ansible.builtin.command:
+    argv:
+      - ./svc.sh
+      - install
+      - "{{ github_runner_user }}"
+    chdir: "{{ item.item.install_dir }}"
+  loop: "{{ github_runner_units.results | selectattr('stat.exists', 'equalto', false) | list }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+
+- name: Ensure runner systemd services are enabled and running
+  ansible.builtin.systemd:
+    name: "actions.runner.{{ github_runner_repo_slug }}.{{ item.name }}.service"
+    state: started
+    enabled: true
+    daemon_reload: true
+  loop: "{{ github_runner_instances }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Verify runner services are active and run as expected user
+  ansible.builtin.shell: |
+    set -euo pipefail
+    for unit in \
+      {% for instance in github_runner_instances %}
+      "actions.runner.{{ github_runner_repo_slug }}.{{ instance.name }}.service" \
+      {% endfor %}
+    ; do
+      systemctl is-enabled --quiet "$unit"
+      systemctl is-active --quiet "$unit"
+      test "$(systemctl show -p User --value "$unit")" = "{{ github_runner_user }}"
+    done
+  args:
+    executable: /bin/bash
+  changed_when: false

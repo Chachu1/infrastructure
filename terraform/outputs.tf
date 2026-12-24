@@ -34,6 +34,17 @@ output "ansible_inventory" {
             vm_apps  = {}
           }
         }
+        # Manually provisioned self-hosted runner LXC (VMID 200, 10.0.0.2).
+        # It has no root SSH keys and runs the Ansible job itself, so it is
+        # targeted with a local connection; the playbook asserts hostname.
+        github_runner = {
+          hosts = {
+            github-runner = {
+              ansible_connection         = "local"
+              ansible_python_interpreter = "/usr/bin/python3"
+            }
+          }
+        }
       }
     }
   })

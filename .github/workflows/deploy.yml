@@ -89,11 +89,12 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Setup SSH Key
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_PUBLIC_KEY: ${{ secrets.SSH_PUBLIC_KEY }}
         run: |
-          mkdir -p /home/runner/.ssh
-          echo "${{ secrets.SSH_PRIVATE_KEY }}" > /home/runner/.ssh/id_ed25519
-          chmod 600 /home/runner/.ssh/id_ed25519
-          echo "${{ secrets.SSH_PUBLIC_KEY }}" > /home/runner/.ssh/id_ed25519.pub
+          "$GITHUB_WORKSPACE/scripts/install-runner-ssh-key.sh" /home/runner/.ssh/id_ed25519 SSH_PRIVATE_KEY 600
+          "$GITHUB_WORKSPACE/scripts/install-runner-ssh-key.sh" /home/runner/.ssh/id_ed25519.pub SSH_PUBLIC_KEY 644
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v4
@@ -117,8 +118,7 @@ jobs:
         env:
           PROXMOX_SSH_KEY: ${{ secrets.PROXMOX_SSH_KEY }}
         run: |
-          echo "$PROXMOX_SSH_KEY" > /home/runner/.ssh/proxmox_key
-          chmod 600 /home/runner/.ssh/proxmox_key
+          "$GITHUB_WORKSPACE/scripts/install-runner-ssh-key.sh" /home/runner/.ssh/proxmox_key PROXMOX_SSH_KEY 600
 
       - name: Generate Ansible Inventory
         run: |
@@ -198,11 +198,12 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Setup SSH Key
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_PUBLIC_KEY: ${{ secrets.SSH_PUBLIC_KEY }}
         run: |
-          mkdir -p /home/runner/.ssh
-          echo "${{ secrets.SSH_PRIVATE_KEY }}" > /home/runner/.ssh/id_ed25519
-          chmod 600 /home/runner/.ssh/id_ed25519
-          echo "${{ secrets.SSH_PUBLIC_KEY }}" > /home/runner/.ssh/id_ed25519.pub
+          "$GITHUB_WORKSPACE/scripts/install-runner-ssh-key.sh" /home/runner/.ssh/id_ed25519 SSH_PRIVATE_KEY 600
+          "$GITHUB_WORKSPACE/scripts/install-runner-ssh-key.sh" /home/runner/.ssh/id_ed25519.pub SSH_PUBLIC_KEY 644
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v4
@@ -244,11 +245,12 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Setup SSH Key
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_PUBLIC_KEY: ${{ secrets.SSH_PUBLIC_KEY }}
         run: |
-          mkdir -p /home/runner/.ssh
-          echo "${{ secrets.SSH_PRIVATE_KEY }}" > /home/runner/.ssh/id_ed25519
-          chmod 600 /home/runner/.ssh/id_ed25519
-          echo "${{ secrets.SSH_PUBLIC_KEY }}" > /home/runner/.ssh/id_ed25519.pub
+          "$GITHUB_WORKSPACE/scripts/install-runner-ssh-key.sh" /home/runner/.ssh/id_ed25519 SSH_PRIVATE_KEY 600
+          "$GITHUB_WORKSPACE/scripts/install-runner-ssh-key.sh" /home/runner/.ssh/id_ed25519.pub SSH_PUBLIC_KEY 644
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v4
@@ -362,18 +364,18 @@ jobs:
           ref: main
 
       - name: Setup SSH Key
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_PUBLIC_KEY: ${{ secrets.SSH_PUBLIC_KEY }}
         run: |
-          mkdir -p /home/runner/.ssh
-          echo "${{ secrets.SSH_PRIVATE_KEY }}" > /home/runner/.ssh/id_ed25519
-          chmod 600 /home/runner/.ssh/id_ed25519
-          echo "${{ secrets.SSH_PUBLIC_KEY }}" > /home/runner/.ssh/id_ed25519.pub
+          "$GITHUB_WORKSPACE/scripts/install-runner-ssh-key.sh" /home/runner/.ssh/id_ed25519 SSH_PRIVATE_KEY 600
+          "$GITHUB_WORKSPACE/scripts/install-runner-ssh-key.sh" /home/runner/.ssh/id_ed25519.pub SSH_PUBLIC_KEY 644
 
       - name: Setup Proxmox SSH key
         env:
           PROXMOX_SSH_KEY: ${{ secrets.PROXMOX_SSH_KEY }}
         run: |
-          echo "$PROXMOX_SSH_KEY" > /home/runner/.ssh/proxmox_key
-          chmod 600 /home/runner/.ssh/proxmox_key
+          "$GITHUB_WORKSPACE/scripts/install-runner-ssh-key.sh" /home/runner/.ssh/proxmox_key PROXMOX_SSH_KEY 600
 
       - name: Run Ansible Playbook
         run: ansible-playbook playbooks/site.yml
@@ -412,6 +414,10 @@ jobs:
           # One-time registration token for the dedicated issue-agent runner.
           # Consumed only when .runner is absent; safe to remove after rollout.
           GITHUB_RUNNER_TOKEN: ${{ secrets.ISSUE_AGENT_RUNNER_TOKEN }}
+          # One-time registration token for the infrastructure runner pool.
+          # Only needed if one of the four github-runner-* slots is missing
+          # its .runner registration (first rollout / replacement).
+          INFRA_RUNNER_TOKEN: ${{ secrets.INFRA_RUNNER_TOKEN }}
           JOB_TRACKER_API_TOKEN: ${{ secrets.JOB_TRACKER_API_TOKEN }}
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
