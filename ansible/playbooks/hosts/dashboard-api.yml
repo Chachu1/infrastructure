@@ -15,9 +15,6 @@
       raw: which python3 || (apt-get update -qq || true; apt-get install -y -qq python3)
       changed_when: false
 
-    - name: Gather facts
-      setup:
-
 - name: Configure dashboard-api
   hosts: dashboard-api
   vars:

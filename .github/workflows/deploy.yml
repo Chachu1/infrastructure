@@ -362,6 +362,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: main
+          fetch-depth: 0
 
       - name: Setup SSH Key
         env:
@@ -378,10 +379,29 @@ jobs:
           "$GITHUB_WORKSPACE/scripts/install-runner-ssh-key.sh" /home/runner/.ssh/proxmox_key PROXMOX_SSH_KEY 600
 
       - name: Run Ansible Playbook
-        run: scripts/run-site-parallel.sh
+        run: |
+          CHANGED_FILE=""
+          if [ "$EVENT_NAME" != "workflow_dispatch" ] \
+             && [ -n "$EVENT_BEFORE" ] \
+             && [ -n "$EVENT_AFTER" ] \
+             && [ "$EVENT_BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            if git diff --name-only "$EVENT_BEFORE" "$EVENT_AFTER" > /tmp/changed-files.txt; then
+              CHANGED_FILE=/tmp/changed-files.txt
+            fi
+          fi
+          if [ -n "$CHANGED_FILE" ]; then
+            echo "Changed files:"
+            cat "$CHANGED_FILE"
+            scripts/run-site-parallel.sh "$CHANGED_FILE"
+          else
+            scripts/run-site-parallel.sh
+          fi
         env:
           ANSIBLE_HOST_KEY_CHECKING: "False"
           ANSIBLE_SITE_CONCURRENCY: "16"
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_BEFORE: ${{ github.event.before }}
+          EVENT_AFTER: ${{ github.event.after }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           WIREGUARD_PRIVATE_KEY: ${{ secrets.WIREGUARD_PRIVATE_KEY }}
           POSTGRES_MOHSIN_PASSWORD: ${{ secrets.POSTGRES_MOHSIN_PASSWORD }}
