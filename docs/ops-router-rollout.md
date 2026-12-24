@@ -212,8 +212,8 @@ existing Postgres LXC (after migration `086` creates schema/tables):
 - **`ops_router_pipeline_ro`** (`OPS_ROUTER_PIPELINE_PG_PASSWORD`): login only;
   `default_transaction_read_only=on`; `USAGE` on `public` and `SELECT` on
   `public.pipeline_runs`, `public.pipeline_tasks`, `public.scrape_job_catalog`,
-  `public.price_verification_jobs`, `public.price_proof_jobs`; no `ops_router`
-  schema access.
+  `public.price_verification_jobs`, `public.price_proof_jobs`,
+  `public.products`; no `ops_router` schema access.
 - `PUBLIC` loses `ops_router` schema/table/sequence privileges; only the app
   role gets granular grants.
 
