@@ -15,7 +15,8 @@ has created schema `ops_router` in the application database (`postgres`).
   - `default_transaction_read_only=on`
   - `USAGE` on `public`, `SELECT` on `public.pipeline_runs`,
     `public.pipeline_tasks`, `public.scrape_job_catalog`,
-    `public.price_verification_jobs`, `public.price_proof_jobs`
+    `public.price_verification_jobs`, `public.price_proof_jobs`,
+    `public.products`
   - no access to schema `ops_router`
 
 Ansible forms runtime DSNs from these passwords:
