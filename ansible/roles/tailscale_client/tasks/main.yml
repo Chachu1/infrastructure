@@ -1,6 +1,6 @@
 ---
 - name: Check whether Tailscale is already installed
-  ansible.builtin.command: which tailscale
+  ansible.builtin.shell: command -v tailscale
   register: tailscale_installed
   changed_when: false
   failed_when: false
