@@ -14,15 +14,24 @@ issue_agent_runner_archive_url: >-
   https://github.com/actions/runner/releases/download/v{{ issue_agent_runner_version }}/actions-runner-linux-x64-{{ issue_agent_runner_version }}.tar.gz
 issue_agent_runner_archive_sha256: "54f810059f43463d2caf9d57fec2fc04fab8f57fd207c6d77be57ff7f07ba11f"
 issue_agent_runner_repo_url: "https://github.com/Chachu1/Price_Tracker"
-issue_agent_runner_name: "price-tracker-issue-agent"
-# The runner automatically adds self-hosted, Linux and X64; the custom label
-# below yields the selector labels self-hosted, Linux, X64, issue-agent.
-issue_agent_runner_custom_labels: "issue-agent"
-issue_agent_runner_install_dir: "{{ issue_agent_home }}/actions-runner"
+# Three runner processes on the dedicated LXC: two issue-agent workers and one
+# dedicated verification runner so PR checks never queue behind agent backlog.
+# The runner automatically adds self-hosted, Linux and X64; custom labels below
+# yield the selector labels self-hosted, Linux, X64, issue-agent / issue-verify.
+issue_agent_runners:
+  - name: "price-tracker-issue-agent"
+    install_dir: "{{ issue_agent_home }}/actions-runner"
+    custom_labels: "issue-agent"
+  - name: "price-tracker-issue-agent-2"
+    install_dir: "{{ issue_agent_home }}/actions-runner-2"
+    custom_labels: "issue-agent"
+  - name: "price-tracker-issue-verify"
+    install_dir: "{{ issue_agent_home }}/actions-runner-verify"
+    custom_labels: "issue-verify"
 issue_agent_runner_service_slug: "Chachu1-Price_Tracker"
-issue_agent_runner_service_name: "actions.runner.{{ issue_agent_runner_service_slug }}.{{ issue_agent_runner_name }}.service"
-# One-time GitHub Actions runner registration token. Only consulted when
-# .runner is absent. Never logged.
+# One-time GitHub Actions runner registration token. Only consulted when a
+# runner's .runner file is absent. The existing first runner already has one;
+# a fresh token is needed for the new runners and can register them all.
 issue_agent_runner_token: "{{ lookup('env', 'GITHUB_RUNNER_TOKEN', default='') }}"
 
 issue_agent_node_major: "20"

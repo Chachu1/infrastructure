@@ -153,9 +153,11 @@ Internal-only services (no public domain): categorizer (61), transform-worker
 (73), carrefour-scraper (74), pvl-verifier (76), devapi (78),
 proxy-orchestrator (80), flaresolverr (81), issue-agent (89).
 
-> **`issue-agent` (10.0.0.89, VMID 289)** is the dedicated internal runner for
-> the generic Price_Tracker issue agent (self-hosted GitHub Actions runner
-> `price-tracker-issue-agent`, labels `self-hosted, Linux, X64, issue-agent`).
+> **`issue-agent` (10.0.0.89, VMID 289)** is the dedicated internal runner host
+> for the generic Price_Tracker issue agent (three self-hosted GitHub Actions
+> runner services: two `issue-agent` runners and one `issue-verify` verification
+> runner; selector labels `self-hosted, Linux, X64, issue-agent` or
+> `self-hosted, Linux, X64, issue-verify`).
 > It has no public domain/route, runs as the non-sudo `issueagent` user with no
 > production SSH keys, and uses read-only Postgres (`issue_agent_ro`) /
 > Graylog (`issue-agent-reader` with `Reader` role) credentials supplied per

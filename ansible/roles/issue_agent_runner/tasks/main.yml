@@ -190,33 +190,50 @@
     executable: /bin/bash
   changed_when: false
 
-# ── GitHub Actions runner 2.339.1 ──────────────────────────────────────────
-- name: Create runner install directory
+# ── GitHub Actions runner 2.339.1 (multiple instances) ────────────────────
+- name: Create runner install directories
   file:
-    path: "{{ issue_agent_runner_install_dir }}"
+    path: "{{ runner.install_dir }}"
     state: directory
     owner: "{{ issue_agent_user }}"
     group: "{{ issue_agent_group }}"
     mode: "0755"
+  loop: "{{ issue_agent_runners }}"
+  loop_control:
+    loop_var: runner
+    label: "{{ runner.name }}"
 
-- name: Check whether pinned runner version is already unpacked
-  stat:
-    path: "{{ issue_agent_runner_install_dir }}/.issue-agent-runner-version"
-  register: issue_agent_runner_version_marker
+- name: Check unpacked runner versions
+  shell: |
+    set -euo pipefail
+    marker="{{ runner.install_dir }}/.issue-agent-runner-version"
+    if [ -f "$marker" ] && [ "$(cat "$marker")" = "{{ issue_agent_runner_version }}" ]; then
+      echo current
+    else
+      echo unpack
+    fi
+  args:
+    executable: /bin/bash
+  loop: "{{ issue_agent_runners }}"
+  loop_control:
+    loop_var: runner
+    label: "{{ runner.name }}"
+  register: issue_agent_runner_version_checks
+  changed_when: false
+  check_mode: false
 
-- name: Read runner version marker when present
-  slurp:
-    src: "{{ issue_agent_runner_install_dir }}/.issue-agent-runner-version"
-  register: issue_agent_runner_version_file
-  when: issue_agent_runner_version_marker.stat.exists
-
-- name: Determine whether the pinned runner version must be unpacked
+- name: Determine whether the pinned runner archive is needed
   set_fact:
-    issue_agent_runner_needs_unpack: >-
+    issue_agent_runner_needs_archive: >-
       {{
-        not issue_agent_runner_version_marker.stat.exists
-        or (issue_agent_runner_version_file.content | default('') | b64decode | trim)
-           != issue_agent_runner_version
+        (
+          issue_agent_runner_version_checks.results
+          | map(attribute='stdout')
+          | map('trim')
+          | list
+          | difference(['current'])
+          | length
+        ) > 0
       }}
 
 - name: Download pinned GitHub Actions runner archive
@@ -235,50 +252,70 @@
     executable: /bin/bash
   register: issue_agent_runner_archive_download
   changed_when: "'cached' not in issue_agent_runner_archive_download.stdout"
-  when: issue_agent_runner_needs_unpack | bool
+  when: issue_agent_runner_needs_archive | bool
 
-- name: Unpack GitHub Actions runner
+- name: Unpack GitHub Actions runner into each instance directory
   unarchive:
     src: "/tmp/actions-runner-linux-x64-{{ issue_agent_runner_version }}.tar.gz"
-    dest: "{{ issue_agent_runner_install_dir }}"
+    dest: "{{ check.item.install_dir }}"
     remote_src: true
     owner: "{{ issue_agent_user }}"
     group: "{{ issue_agent_group }}"
-  when: issue_agent_runner_needs_unpack | bool
+  loop: "{{ issue_agent_runner_version_checks.results }}"
+  loop_control:
+    loop_var: check
+    label: "{{ check.item.name }}"
+  when: (check.stdout | trim) != 'current'
 
 - name: Record unpacked runner version
   copy:
     content: "{{ issue_agent_runner_version }}\n"
-    dest: "{{ issue_agent_runner_install_dir }}/.issue-agent-runner-version"
+    dest: "{{ check.item.install_dir }}/.issue-agent-runner-version"
     owner: "{{ issue_agent_user }}"
     group: "{{ issue_agent_group }}"
     mode: "0644"
-  when: issue_agent_runner_needs_unpack | bool
+  loop: "{{ issue_agent_runner_version_checks.results }}"
+  loop_control:
+    loop_var: check
+    label: "{{ check.item.name }}"
+  when: (check.stdout | trim) != 'current'
 
-- name: Ensure clean runner workspace directory exists
+- name: Ensure clean runner workspace directories exist
   file:
-    path: "{{ issue_agent_runner_install_dir }}/_work"
+    path: "{{ runner.install_dir }}/_work"
     state: directory
     owner: "{{ issue_agent_user }}"
     group: "{{ issue_agent_group }}"
     mode: "0755"
+  loop: "{{ issue_agent_runners }}"
+  loop_control:
+    loop_var: runner
+    label: "{{ runner.name }}"
 
-- name: Check whether runner is already registered
+- name: Check whether each runner is already registered
   stat:
-    path: "{{ issue_agent_runner_install_dir }}/.runner"
-  register: issue_agent_runner_config
+    path: "{{ runner.install_dir }}/.runner"
+  register: issue_agent_runner_configs
+  loop: "{{ issue_agent_runners }}"
+  loop_control:
+    loop_var: runner
+    label: "{{ runner.name }}"
 
-- name: Require one-time GITHUB_RUNNER_TOKEN only for first registration
+- name: Require one-time GITHUB_RUNNER_TOKEN for unregistered runners
   assert:
     that:
       - issue_agent_runner_token | length > 0
     fail_msg: >-
-      GITHUB_RUNNER_TOKEN must be set to register the issue-agent runner
-      (required only while .runner is absent).
+      GITHUB_RUNNER_TOKEN must be set to register the unregistered issue-agent
+      runner {{ check.item.name }} (required only while its .runner is absent).
     quiet: true
-  when: not issue_agent_runner_config.stat.exists
+  loop: "{{ issue_agent_runner_configs.results }}"
+  loop_control:
+    loop_var: check
+    label: "{{ check.item.name }}"
+  when: not check.stat.exists
 
-- name: Register runner with Chachu1/Price_Tracker
+- name: Register runners with Chachu1/Price_Tracker
   command:
     argv:
       - ./config.sh
@@ -287,47 +324,59 @@
       - --token
       - "{{ issue_agent_runner_token }}"
       - --name
-      - "{{ issue_agent_runner_name }}"
+      - "{{ check.item.name }}"
       - --labels
-      - "{{ issue_agent_runner_custom_labels }}"
+      - "{{ check.item.custom_labels }}"
       - --work
       - _work
       - --unattended
       - --replace
-    chdir: "{{ issue_agent_runner_install_dir }}"
+    chdir: "{{ check.item.install_dir }}"
   become_user: "{{ issue_agent_user }}"
-  when: not issue_agent_runner_config.stat.exists
+  loop: "{{ issue_agent_runner_configs.results }}"
+  loop_control:
+    loop_var: check
+    label: "{{ check.item.name }}"
+  when: not check.stat.exists
   no_log: true
 
-- name: Check runner systemd unit
-  stat:
-    path: "/etc/systemd/system/{{ issue_agent_runner_service_name }}"
-  register: issue_agent_runner_unit
-
-- name: Install runner systemd service under issue-agent user
+- name: Install runner systemd services under issue-agent user
   command:
     argv:
       - ./svc.sh
       - install
       - "{{ issue_agent_user }}"
-    chdir: "{{ issue_agent_runner_install_dir }}"
-  when: not issue_agent_runner_unit.stat.exists
+    chdir: "{{ runner.install_dir }}"
+    creates: "/etc/systemd/system/actions.runner.{{ issue_agent_runner_service_slug }}.{{ runner.name }}.service"
+  loop: "{{ issue_agent_runners }}"
+  loop_control:
+    loop_var: runner
+    label: "{{ runner.name }}"
 
-- name: Ensure runner systemd service is enabled, active and runs as issue-agent
+- name: Ensure runner systemd services are enabled, active and run as issue-agent
   systemd:
-    name: "{{ issue_agent_runner_service_name }}"
+    name: "actions.runner.{{ issue_agent_runner_service_slug }}.{{ runner.name }}.service"
     state: started
     enabled: true
     daemon_reload: true
+  loop: "{{ issue_agent_runners }}"
+  loop_control:
+    loop_var: runner
+    label: "{{ runner.name }}"
 
 - name: Verify runner service user and active state
   shell: |
     set -euo pipefail
-    test "$(systemctl show -p User --value '{{ issue_agent_runner_service_name }}')" = "{{ issue_agent_user }}"
-    test "$(systemctl is-active '{{ issue_agent_runner_service_name }}')" = "active"
-    systemctl is-enabled '{{ issue_agent_runner_service_name }}'
+    unit="actions.runner.{{ issue_agent_runner_service_slug }}.{{ runner.name }}.service"
+    test "$(systemctl show -p User --value "$unit")" = "{{ issue_agent_user }}"
+    test "$(systemctl is-active "$unit")" = "active"
+    systemctl is-enabled "$unit"
   args:
     executable: /bin/bash
+  loop: "{{ issue_agent_runners }}"
+  loop_control:
+    loop_var: runner
+    label: "{{ runner.name }}"
   changed_when: false
 
 - name: Verify issue-agent user has no privileged groups
@@ -353,7 +402,9 @@
     set -euo pipefail
     found="$(find {{ issue_agent_home }} -xdev -type f \
       \( -name 'authorized_keys' -o -name 'authorized_keys2' -o -name 'id_*' -o -name '*.pem' \) \
-      ! -path '{{ issue_agent_runner_install_dir }}/*' \
+      ! -path '{{ issue_agent_home }}/actions-runner/*' \
+      ! -path '{{ issue_agent_home }}/actions-runner-2/*' \
+      ! -path '{{ issue_agent_home }}/actions-runner-verify/*' \
       ! -path '{{ issue_agent_home }}/.cache/*' \
       ! -path '{{ issue_agent_home }}/.npm/*' \
       ! -path '{{ issue_agent_home }}/.local/share/uv/*' -print)"

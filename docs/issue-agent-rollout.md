@@ -2,15 +2,19 @@
 
 **Status:** source-controlled, **not applied** to live infrastructure.
 **Target host:** dedicated `issue-agent` LXC — `10.0.0.89`, VMID `289`,
-4 vCPU, 8192 MiB RAM, 30 GiB disk, Ubuntu 24.04.
+4 vCPU, 12288 MiB RAM, 30 GiB disk, Ubuntu 24.04.
 **Exposure:** internal only (no `domain`, no Caddy route, no public DNS record).
 **Internal DNS:** `issue-agent.internal.mhlab.me` → `10.0.0.89`.
-**Runner:** GitHub Actions self-hosted runner `price-tracker-issue-agent`
-registered to `Chachu1/Price_Tracker` with labels
-`self-hosted, Linux, X64, issue-agent`.
-**Service:** `actions.runner.Chachu1-Price_Tracker.price-tracker-issue-agent.service`
-running as dedicated OS user `issueagent` (no sudo/admin groups, no SSH
-authorized keys/private keys, no production credentials stored on the LXC).
+**Runners:** three GitHub Actions self-hosted runner processes on the LXC,
+registered to `Chachu1/Price_Tracker` with auto labels `self-hosted, Linux, X64`:
+- `price-tracker-issue-agent` (`/home/issueagent/actions-runner`) — custom label `issue-agent`
+- `price-tracker-issue-agent-2` (`/home/issueagent/actions-runner-2`) — custom label `issue-agent`
+- `price-tracker-issue-verify` (`/home/issueagent/actions-runner-verify`) — custom label `issue-verify`
+
+**Services:** `actions.runner.Chachu1-Price_Tracker.<runner-name>.service` for
+each runner, running as dedicated OS user `issueagent` (no sudo/admin groups,
+no SSH authorized keys/private keys, no production credentials stored on the
+LXC).
 
 ---
 
@@ -19,7 +23,7 @@ authorized keys/private keys, no production credentials stored on the LXC).
 ### 1. Terraform / inventory
 
 - `terraform/locals.tf` adds the `issue-agent` internal LXC:
-  VMID `289`, `10.0.0.89/24`, Ubuntu 24.04, 4 cores, 8192 MiB RAM, 30 GiB disk,
+  VMID `289`, `10.0.0.89/24`, Ubuntu 24.04, 4 cores, 12288 MiB RAM, 30 GiB disk,
   `internal_dns = "issue-agent"`. No `domain`/`port`, so no Cloudflare DNS or
   Caddy route is generated.
 - `terraform/outputs.tf` generic outputs automatically emit `issue-agent` in
@@ -43,15 +47,17 @@ standalone. Uses `common` + `issue_agent_runner` role:
 - Installs pinned `uv` `0.14.0` at `/usr/local/bin/uv`.
 - Installs pinned OpenCode CLI globally: `npm install -g @opencode/cli@2.5.1`.
 - Installs pinned GitHub Actions runner `2.339.1` (SHA-256 verified archive)
-  under `/home/issueagent/actions-runner`, owned by `issueagent`.
-- Registers the runner once using `GITHUB_RUNNER_TOKEN` (one-time registration
-  token). Registration is skipped when `.runner` already exists, so re-runs are
-  idempotent and do **not** require the token. Token is passed via Ansible task
-  environment/argv with `no_log: true` and never logged or persisted.
-  `--labels issue-agent` plus the runner's automatic defaults yields
-  `self-hosted, Linux, X64, issue-agent`.
-- Installs/starts the systemd service via `./svc.sh install issueagent` and
-  verifies the unit's `User=issueagent` and `active`/`enabled` state.
+  under `/home/issueagent/actions-runner`, `/home/issueagent/actions-runner-2`,
+  and `/home/issueagent/actions-runner-verify`, owned by `issueagent`.
+- Registers each runner once using `GITHUB_RUNNER_TOKEN` (one-time registration
+  token). Registration is skipped when a runner's `.runner` already exists, so
+  re-runs are idempotent and do **not** require the token. Token is passed via
+  Ansible task environment/argv with `no_log: true` and never logged or
+  persisted. Labels yield `self-hosted, Linux, X64, issue-agent` for the two
+  issue-agent runners and `self-hosted, Linux, X64, issue-verify` for the
+  verification runner.
+- Installs/starts the systemd services via `./svc.sh install issueagent` and
+  verifies each unit's `User=issueagent` and `active`/`enabled` state.
 - Verifies `issueagent` has no privileged groups and no SSH keys/authorized
   keys in its home; creates an empty `_work` runner workspace directory.
 - `.github/workflows/deploy.yml` forwards `GITHUB_RUNNER_TOKEN` from repository
@@ -189,8 +195,10 @@ gh api --method PUT repos/Chachu1/Price_Tracker/actions/permissions/workflow \
 
 ### Workflow contract in Price_Tracker
 
-- Selector labels: `runs-on: [self-hosted, Linux, X64, issue-agent]`.
-- Runner name: `price-tracker-issue-agent`.
+- Issue-agent/review jobs: `runs-on: [self-hosted, Linux, X64, issue-agent]`
+  (two runners: `price-tracker-issue-agent`, `price-tracker-issue-agent-2`).
+- Pre-/post-merge verification jobs: `runs-on: [self-hosted, Linux, X64, issue-verify]`
+  (one dedicated runner: `price-tracker-issue-verify`).
 - Job env needs `OPS_AGENT_MODEL_API_KEY`, `ISSUE_AGENT_PG_DSN`,
   `GRAYLOG_READ_USER` + `GRAYLOG_READ_TOKEN`, optional `GRAYLOG_URL`.
 - Runner LXC is internal-only (`10.0.0.89`): it can reach Postgres
@@ -206,7 +214,8 @@ gh api --method PUT repos/Chachu1/Price_Tracker/actions/permissions/workflow \
 1. **Configure infrastructure secrets/variables** in `Chachu1/infrastructure`:
    `ISSUE_AGENT_PG_PASSWORD`, `GRAYLOG_READ_PASSWORD`; optional
    `GRAYLOG_READ_USER`; and a fresh one-time `GITHUB_RUNNER_TOKEN` (needed
-   before the first `site.yml` run on the new LXC).
+   whenever any runner's `.runner` is absent — including adding the second
+   issue-agent runner and the verification runner).
 2. **Configure Price_Tracker secrets/variables** (table above), including the
    URL-encoded `ISSUE_AGENT_PG_DSN` and `OPS_AGENT_MODEL_API_KEY` added by the
    user.
@@ -215,8 +224,9 @@ gh api --method PUT repos/Chachu1/Price_Tracker/actions/permissions/workflow \
    - Terraform creates `issue-agent` (VMID 289, `10.0.0.89`) and CoreDNS
      record `issue-agent.internal.mhlab.me`.
    - `site.yml` runs `hosts/issue-agent.yml`, installs tools, registers
-     `price-tracker-issue-agent` to `Chachu1/Price_Tracker`, and starts the
-     systemd service as `issueagent`.
+     missing runners (`price-tracker-issue-agent`, `price-tracker-issue-agent-2`,
+     `price-tracker-issue-verify`) to `Chachu1/Price_Tracker`, and starts their
+     systemd services as `issueagent`.
    - If `GITHUB_RUNNER_TOKEN` was missing/expired, obtain a fresh token and run
      manually:
      ```bash
@@ -248,7 +258,8 @@ gh api --method PUT repos/Chachu1/Price_Tracker/actions/permissions/workflow \
   reconciles `ALTER ROLE ... PASSWORD`; the Graylog script rotates only when
   auth with the new configured password rejects.
 - Runner re-registration: remove/rename the service or machine from GitHub
-  Runners, remove `/home/issueagent/actions-runner/.runner`, set a fresh
+  Runners, remove that runner's directory `.runner` file (e.g.
+  `/home/issueagent/actions-runner-2/.runner`), set a fresh
   `GITHUB_RUNNER_TOKEN` and re-run `playbooks/hosts/issue-agent.yml`.
 
 ---
@@ -260,13 +271,13 @@ gh api --method PUT repos/Chachu1/Price_Tracker/actions/permissions/workflow \
 ```bash
 ssh root@10.0.0.1
 
-pct exec 289 -- systemctl status \
-  actions.runner.Chachu1-Price_Tracker.price-tracker-issue-agent.service --no-pager
-pct exec 289 -- systemctl is-active \
-  actions.runner.Chachu1-Price_Tracker.price-tracker-issue-agent.service
-pct exec 289 -- systemctl show -p User --value \
-  actions.runner.Chachu1-Price_Tracker.price-tracker-issue-agent.service
-# expect: issueagent
+for runner in price-tracker-issue-agent price-tracker-issue-agent-2 price-tracker-issue-verify; do
+  unit="actions.runner.Chachu1-Price_Tracker.${runner}.service"
+  pct exec 289 -- systemctl status "$unit" --no-pager
+  pct exec 289 -- systemctl is-active "$unit"
+  pct exec 289 -- systemctl show -p User --value "$unit"
+  # expect: active and issueagent
+done
 
 pct exec 289 -- bash -lc '
   id issueagent
@@ -284,10 +295,11 @@ pct exec 289 -- bash -lc '
 ```
 
 GitHub UI: `Chachu1/Price_Tracker` → Settings → Actions → Runners should show
-`price-tracker-issue-agent` online/idle with labels
-`self-hosted`, `Linux`, `X64`, `issue-agent`. Also verify no admin keys exist
-for `issueagent` (`runuser -u issueagent -- sudo -n true` must fail) and the
-runner home has an empty `actions-runner/_work`.
+`price-tracker-issue-agent` and `price-tracker-issue-agent-2` with labels
+`self-hosted`, `Linux`, `X64`, `issue-agent`, and `price-tracker-issue-verify`
+with `self-hosted`, `Linux`, `X64`, `issue-verify`. Also verify no admin keys
+exist for `issueagent` (`runuser -u issueagent -- sudo -n true` must fail) and
+each runner has its own empty `_work` directory.
 
 ### Postgres read-only (from the runner or any private-LXC host)
 
