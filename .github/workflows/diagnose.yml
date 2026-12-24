@@ -13,13 +13,14 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Setup SSH Key
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_PUBLIC_KEY: ${{ secrets.SSH_PUBLIC_KEY }}
+          PROXMOX_SSH_KEY: ${{ secrets.PROXMOX_SSH_KEY }}
         run: |
-          mkdir -p /home/runner/.ssh
-          echo "${{ secrets.SSH_PRIVATE_KEY }}" > /home/runner/.ssh/id_ed25519
-          chmod 600 /home/runner/.ssh/id_ed25519
-          echo "${{ secrets.SSH_PUBLIC_KEY }}" > /home/runner/.ssh/id_ed25519.pub
-          echo "${{ secrets.PROXMOX_SSH_KEY }}" > /home/runner/.ssh/proxmox_key
-          chmod 600 /home/runner/.ssh/proxmox_key
+          "$GITHUB_WORKSPACE/scripts/install-runner-ssh-key.sh" /home/runner/.ssh/id_ed25519 SSH_PRIVATE_KEY 600
+          "$GITHUB_WORKSPACE/scripts/install-runner-ssh-key.sh" /home/runner/.ssh/id_ed25519.pub SSH_PUBLIC_KEY 644
+          "$GITHUB_WORKSPACE/scripts/install-runner-ssh-key.sh" /home/runner/.ssh/proxmox_key PROXMOX_SSH_KEY 600
 
       - name: Check review-api LXC
         working-directory: ansible

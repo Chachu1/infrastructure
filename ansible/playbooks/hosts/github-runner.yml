@@ -1,0 +1,22 @@
+---
+# github-runner - self-hosted GitHub Actions runner pool LXC (VMID 200,
+# 10.0.0.2). This playbook is applied with ansible_connection: local because
+# the Ansible job runs on this LXC itself (the container has no root SSH
+# authorized_keys). The pre_task guard prevents an accidental workstation run
+# from reconfiguring the wrong host.
+# Run standalone on the runner LXC: ansible-playbook playbooks/hosts/github-runner.yml
+
+- name: Configure github-runner
+  hosts: github_runner
+  gather_facts: true
+  become: true
+  pre_tasks:
+    - name: Verify this play is running on the github-runner LXC
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['hostname'] == 'github-runner'
+        fail_msg: >-
+          github_runner uses ansible_connection: local and must run inside the
+          github-runner LXC; this host is {{ ansible_facts['hostname'] }}.
+  roles:
+    - github_runner

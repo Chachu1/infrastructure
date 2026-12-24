@@ -423,10 +423,27 @@ wg show
 
 ### Self-hosted runner
 
-- LXC ID: 200
-- IP: 10.0.0.2
-- Labels: `self-hosted`, `proxmox`
-- Service: `systemctl status actions.runner.Chachu1-infrastructure.github-runner.service`
+- LXC ID: 200, `10.0.0.2`, 4 cores / 4096 MiB RAM / 1024 MiB swap / 20 GiB disk
+- Pool: four `proxmox`-labelled slots so up to four app deploys can run in parallel:
+  - `github-runner` → `/home/runner/actions-runner`
+  - `github-runner-2` → `/home/runner/actions-runner-2`
+  - `github-runner-3` → `/home/runner/actions-runner-3`
+  - `github-runner-4` → `/home/runner/actions-runner-4`
+- Labels: `self-hosted`, `Linux`, `X64`, `proxmox`
+- Services:
+  - `systemctl status actions.runner.Chachu1-infrastructure.github-runner.service`
+  - `systemctl status actions.runner.Chachu1-infrastructure.github-runner-{2,3,4}.service`
+- Ansible: `ansible/roles/github_runner` via `playbooks/hosts/github-runner.yml`
+  (targets the LXC with `ansible_connection: local`; runs inside the runner
+  LXC). The existing `catalogue-publisher` runner (separate label, service
+  `actions.runner.Chachu1-infrastructure.catalogue-publisher.service`) is
+  unrelated and remains separate.
+- Fresh runner registration needs a short-lived token:
+  `gh api -X POST repos/Chachu1/infrastructure/actions/runners/registration-token`
+  passed as `INFRA_RUNNER_TOKEN`; once all four `.runner` files exist it is
+  not needed.
+- The runner LXC resource limits are also enforced from the Proxmox host by
+  the `proxmox_host` role (`pct set 200 --cores 4 --memory 4096 --swap 1024`).
 
 ### Secrets (GitHub)
 
@@ -629,8 +646,9 @@ ip route show table 51820
 ### GitHub Actions runner not picking up jobs
 
 ```bash
-# On runner LXC (200)
-systemctl status actions.runner.Chachu1-infrastructure.github-runner.service
+# On runner LXC (200): check all four proxmox slots
+systemctl status 'actions.runner.Chachu1-infrastructure.github-runner*'
+systemctl list-units 'actions.runner.Chachu1-infrastructure.*'
 journalctl -u actions.runner.Chachu1-infrastructure.github-runner.service -f
 ```
 
