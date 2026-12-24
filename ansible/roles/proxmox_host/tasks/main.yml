@@ -180,16 +180,16 @@
     reload: yes
 
 # The github-runner LXC (VMID 200) is provisioned manually outside Terraform.
-# Keep its CPU/RAM at the runner-pool target (4 cores / 4096 MiB RAM / 1024
-# MiB swap) so adding runner slots does not require an unrecorded manual edit.
-# PVE applies resource updates to a stopped container immediately and to a
+# Keep its CPU/RAM at the runner-pool target (8 cores / 4096 MiB RAM / 1024
+# MiB swap) so the parallel Ansible worker pool is not CPU-throttled. PVE
+# applies resource updates to a stopped container immediately and to a
 # running container on its next start; changing this while running does not
 # restart the runner that is executing this play.
 - name: Ensure github-runner LXC resource limits
   ansible.builtin.shell: |
     set -euo pipefail
     vmid=200
-    want_cores=4
+    want_cores=8
     want_memory=4096
     want_swap=1024
     cfg=$(pct config "$vmid")

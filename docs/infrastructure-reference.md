@@ -423,7 +423,7 @@ wg show
 
 ### Self-hosted runner
 
-- LXC ID: 200, `10.0.0.2`, 4 cores / 4096 MiB RAM / 1024 MiB swap / 20 GiB disk
+- LXC ID: 200, `10.0.0.2`, 8 cores / 4096 MiB RAM / 1024 MiB swap / 20 GiB disk
 - Pool: four `proxmox`-labelled slots so up to four app deploys can run in parallel:
   - `github-runner` → `/home/runner/actions-runner`
   - `github-runner-2` → `/home/runner/actions-runner-2`
@@ -443,7 +443,7 @@ wg show
   passed as `INFRA_RUNNER_TOKEN`; once all four `.runner` files exist it is
   not needed.
 - The runner LXC resource limits are also enforced from the Proxmox host by
-  the `proxmox_host` role (`pct set 200 --cores 4 --memory 4096 --swap 1024`).
+  the `proxmox_host` role (`pct set 200 --cores 8 --memory 4096 --swap 1024`).
 
 ### Secrets (GitHub)
 
