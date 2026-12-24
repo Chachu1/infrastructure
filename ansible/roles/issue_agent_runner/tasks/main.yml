@@ -257,27 +257,27 @@
 - name: Unpack GitHub Actions runner into each instance directory
   unarchive:
     src: "/tmp/actions-runner-linux-x64-{{ issue_agent_runner_version }}.tar.gz"
-    dest: "{{ check.item.install_dir }}"
+    dest: "{{ check.runner.install_dir }}"
     remote_src: true
     owner: "{{ issue_agent_user }}"
     group: "{{ issue_agent_group }}"
   loop: "{{ issue_agent_runner_version_checks.results }}"
   loop_control:
     loop_var: check
-    label: "{{ check.item.name }}"
+    label: "{{ check.runner.name }}"
   when: (check.stdout | trim) != 'current'
 
 - name: Record unpacked runner version
   copy:
     content: "{{ issue_agent_runner_version }}\n"
-    dest: "{{ check.item.install_dir }}/.issue-agent-runner-version"
+    dest: "{{ check.runner.install_dir }}/.issue-agent-runner-version"
     owner: "{{ issue_agent_user }}"
     group: "{{ issue_agent_group }}"
     mode: "0644"
   loop: "{{ issue_agent_runner_version_checks.results }}"
   loop_control:
     loop_var: check
-    label: "{{ check.item.name }}"
+    label: "{{ check.runner.name }}"
   when: (check.stdout | trim) != 'current'
 
 - name: Ensure clean runner workspace directories exist
@@ -307,12 +307,12 @@
       - issue_agent_runner_token | length > 0
     fail_msg: >-
       GITHUB_RUNNER_TOKEN must be set to register the unregistered issue-agent
-      runner {{ check.item.name }} (required only while its .runner is absent).
+      runner {{ check.runner.name }} (required only while its .runner is absent).
     quiet: true
   loop: "{{ issue_agent_runner_configs.results }}"
   loop_control:
     loop_var: check
-    label: "{{ check.item.name }}"
+    label: "{{ check.runner.name }}"
   when: not check.stat.exists
 
 - name: Register runners with Chachu1/Price_Tracker
@@ -324,19 +324,19 @@
       - --token
       - "{{ issue_agent_runner_token }}"
       - --name
-      - "{{ check.item.name }}"
+      - "{{ check.runner.name }}"
       - --labels
-      - "{{ check.item.custom_labels }}"
+      - "{{ check.runner.custom_labels }}"
       - --work
       - _work
       - --unattended
       - --replace
-    chdir: "{{ check.item.install_dir }}"
+    chdir: "{{ check.runner.install_dir }}"
   become_user: "{{ issue_agent_user }}"
   loop: "{{ issue_agent_runner_configs.results }}"
   loop_control:
     loop_var: check
-    label: "{{ check.item.name }}"
+    label: "{{ check.runner.name }}"
   when: not check.stat.exists
   no_log: true
 
