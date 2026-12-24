@@ -1,4 +1,11 @@
 ---
+- name: Check whether Tailscale is already installed
+  ansible.builtin.command: which tailscale
+  register: tailscale_installed
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
 - name: Install the Tailscale apt keyring
   # NOTE: curl, not get_url — get_url fails on the PVE host Python with
   # "HTTPSConnection.__init__() got an unexpected keyword argument 'cert_file'".
@@ -6,6 +13,7 @@
     curl -fsSL https://pkgs.tailscale.com/stable/debian/{{ tailscale_debian_codename }}.noarmor.gpg
     -o /usr/share/keyrings/tailscale-archive-keyring.gpg
   changed_when: false
+  when: tailscale_installed.rc != 0
 
 - name: Configure the Tailscale apt repository
   copy:
@@ -15,6 +23,7 @@
     mode: "0644"
     content: |
       deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://pkgs.tailscale.com/stable/debian {{ tailscale_debian_codename }} main
+  when: tailscale_installed.rc != 0
 
 - name: Install Tailscale
   apt:
@@ -22,6 +31,7 @@
     state: present
     update_cache: true
     cache_valid_time: 3600
+  when: tailscale_installed.rc != 0
 
 - name: Persist IPv4 forwarding for subnet routing
   copy:

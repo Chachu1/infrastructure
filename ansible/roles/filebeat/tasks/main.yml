@@ -1,4 +1,22 @@
 ---
+# Only bootstrap the Elastic repo/package when Filebeat is missing. Once
+# installed, keep the per-deploy path to just refreshing the config + service;
+# the old unconditional apt repository cache update dominated full-fleet runs.
+- name: Check whether Filebeat is installed
+  ansible.builtin.command: dpkg-query -W filebeat
+  register: filebeat_pkg
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Check whether the Elastic APT repo and keyring exist
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - /etc/apt/sources.list.d/elastic.list
+    - /etc/apt/keyrings/elastic.asc
+  register: filebeat_repo_state
+
 - name: Install Filebeat dependencies
   apt:
     name:
@@ -7,6 +25,7 @@
       - curl
       - gnupg
     state: present
+  when: filebeat_pkg.rc != 0
 
 - name: Create APT keyrings directory
   file:
@@ -14,13 +33,14 @@
     state: directory
     mode: '0755'
 
-- name: Remove legacy Elastic apt artifacts (global keyring conflict)
-  ansible.builtin.shell: "rm -f /etc/apt/sources.list.d/elastic.list /etc/apt/trusted.gpg.d/elastic*; true"
+- name: Remove legacy Elastic global keyring artifacts
+  ansible.builtin.shell: "rm -f /etc/apt/trusted.gpg.d/elastic*; true"
   changed_when: false
 
 - name: Add Elastic GPG key
   shell:
     cmd: curl -fsSL https://artifacts.elastic.co/GPG-KEY-elasticsearch -o /etc/apt/keyrings/elastic.asc
+  when: not filebeat_repo_state.results[1].stat.exists
 
 - name: Add Elastic APT repository
   apt_repository:
@@ -28,11 +48,13 @@
     state: present
     filename: elastic
     update_cache: true
+  when: not filebeat_repo_state.results[0].stat.exists
 
 - name: Install Filebeat
   apt:
     name: filebeat
     state: present
+  when: filebeat_pkg.rc != 0
 
 - name: Deploy Filebeat configuration
   template:
