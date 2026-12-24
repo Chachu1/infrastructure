@@ -14,11 +14,19 @@
     - /etc/apt/sources.list.d/pdm-enterprise.sources
     - /etc/apt/sources.list.d/pbs-enterprise.sources
 
+- name: Check whether sudo is already installed
+  ansible.builtin.shell: command -v sudo
+  register: base_user_sudo
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
 - name: Install sudo for administrative access
   apt:
     name: sudo
     state: present
     update_cache: true
+  when: base_user_sudo.rc != 0
 
 - name: Ensure sudoers include directory exists
   file:

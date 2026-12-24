@@ -8,6 +8,10 @@
 # and an import_playbook line below.
 #
 # Idempotent - safe to run against everything on every push.
+#
+# CI runs the same plays concurrently via ansible/scripts/run-site-parallel.sh
+# (per-host playbooks with a bounded worker pool); keep this file and the
+# script in sync when adding/removing host playbooks.
 
 - import_playbook: hosts/proxmox.yml
 - import_playbook: hosts/proxmox-tailscale.yml

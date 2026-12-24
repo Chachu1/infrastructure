@@ -378,9 +378,10 @@ jobs:
           "$GITHUB_WORKSPACE/scripts/install-runner-ssh-key.sh" /home/runner/.ssh/proxmox_key PROXMOX_SSH_KEY 600
 
       - name: Run Ansible Playbook
-        run: ansible-playbook playbooks/site.yml
+        run: scripts/run-site-parallel.sh
         env:
           ANSIBLE_HOST_KEY_CHECKING: "False"
+          ANSIBLE_SITE_CONCURRENCY: "8"
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           WIREGUARD_PRIVATE_KEY: ${{ secrets.WIREGUARD_PRIVATE_KEY }}
           POSTGRES_MOHSIN_PASSWORD: ${{ secrets.POSTGRES_MOHSIN_PASSWORD }}
