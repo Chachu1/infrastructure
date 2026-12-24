@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
-# Run the same plays as ansible/playbooks/site.yml, but run independent
-# per-host playbooks concurrently instead of serially.
-# (CI `Deploy` workflow uses this instead of `ansible-playbook site.yml`.)
+# Run ansible/playbooks/site.yml either targeted (changed paths only) or full,
+# running independent per-host playbooks concurrently instead of serially.
 #
-# Waves:
-#   1. Disjoint PVE host config + guest bridges + base user on all guests
-#   2. Every remaining per-host playbook in parallel (bounded by
-#      ANSIBLE_SITE_CONCURRENCY); PVE tailnet clients run here too because
-#      they only target the PVE hosts, not the guests.
-#   3. Log shipping on lxc_apps (after guest apt/config work).
+# Usage:
+#   scripts/run-site-parallel.sh [changed-files-list]
+#   - no argument: full fleet run (same plays as site.yml)
+#   - argument: git diff --name-only output; runs only affected playbooks
+#     (prints __FULL__ fallback for unrecognised changes)
 #
-# Each playbook writes to its own log, so concurrent output stays readable and
-# failed playbooks print their full log.
+# Waves (only selected playbooks are run in targeted mode):
+#   1. Proxmox host + guest bridges + base user (disjoint PVE/guest targets)
+#   2. Remaining guest playbooks + PVE tailnet (bounded worker pool)
+#   3. Log shipping on lxc_apps (after guest apt/config work)
 set -euo pipefail
 
 ANSIBLE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ANSIBLE_DIR"
 
-CONCURRENCY="${ANSIBLE_SITE_CONCURRENCY:-16}"
+CONCURRENCY="${ANSIBLE_SITE_CONCURRENCY:-8}"
 LOG_DIR="${ANSIBLE_SITE_LOG_DIR:-/tmp/ansible-site-logs}"
 rm -rf "$LOG_DIR"
 mkdir -p "$LOG_DIR"
@@ -52,8 +52,7 @@ run_parallel() {
 }
 
 # Longest-first ordering keeps the ~1-minute playbooks (proxy-nodes/health
-# checks, temporal/ops-router, browser workers) from starting at the end of
-# the wave and extending the critical path.
+# checks, temporal/ops-router, browser workers) off the critical path tail.
 PRIORITY_PLAYBOOKS=(
   proxy-nodes
   tailoring-erp
@@ -68,37 +67,76 @@ PRIORITY_PLAYBOOKS=(
   pdm
 )
 
-echo "=== Wave 1/3: PVE host, guest bridges, base user ==="
-run_parallel \
-  playbooks/hosts/proxmox.yml \
-  playbooks/hosts/guest-bridges.yml \
-  playbooks/hosts/base.yml
-
-echo "=== Wave 2/3: Remaining host playbooks + PVE tailnet (parallel=${CONCURRENCY}) ==="
-mapfile -t all_playbooks < <(
-  find playbooks/hosts -maxdepth 1 -name '*.yml' -printf '%f\n' \
-    | sed 's/\.yml$//' \
-    | sort \
-    | grep -Ev '^(proxmox|proxmox-tailscale|guest-bridges|base|log-shipping)$'
-)
-ordered=()
-for name in "${PRIORITY_PLAYBOOKS[@]}"; do
-  if printf '%s\n' "${all_playbooks[@]}" | grep -qx "$name"; then
-    ordered+=("playbooks/hosts/${name}.yml")
-  fi
-done
-for name in "${all_playbooks[@]}"; do
-  skip=0
-  for prio in "${PRIORITY_PLAYBOOKS[@]}"; do
-    [ "$name" = "$prio" ] && { skip=1; break; }
+sort_parallel_playbooks() {
+  local -a names=("$@")
+  local name prio skip
+  for name in "${PRIORITY_PLAYBOOKS[@]}"; do
+    for prio in "${names[@]}"; do
+      if [ "$name" = "$prio" ]; then
+        echo "playbooks/hosts/${name}.yml"
+        break
+      fi
+    done
   done
-  [ "$skip" -eq 0 ] && ordered+=("playbooks/hosts/${name}.yml")
-done
-# PVE tailnet targets only the hypervisors; disjoint from guest playbooks.
-ordered+=("playbooks/hosts/proxmox-tailscale.yml")
-run_parallel "${ordered[@]}"
+  for name in "${names[@]}"; do
+    skip=0
+    for prio in "${PRIORITY_PLAYBOOKS[@]}"; do
+      [ "$name" = "$prio" ] && skip=1 && break
+    done
+    if [ "$skip" -eq 0 ]; then
+      echo "playbooks/hosts/${name}.yml"
+    fi
+  done
+}
 
-echo "=== Wave 3/3: Log shipping ==="
-ansible-playbook playbooks/hosts/log-shipping.yml
+run_selected() {
+  local -a wave1=() wave2_names=() wave2=()
+  local pb name
+  for pb in "$@"; do
+    name="$(basename "$pb" .yml)"
+    case "$name" in
+      proxmox|guest-bridges|base) wave1+=("$pb") ;;
+      proxmox-tailscale) wave2_names+=("$name") ;;
+      log-shipping) : ;;
+      *) wave2_names+=("$name") ;;
+    esac
+  done
+  mapfile -t wave2 < <(sort_parallel_playbooks "${wave2_names[@]}")
 
-echo "All site playbooks completed."
+  echo "=== Wave 1/3: PVE host, guest bridges, base user ==="
+  run_parallel "${wave1[@]}"
+  echo "=== Wave 2/3: Remaining host playbooks (parallel=${CONCURRENCY}) ==="
+  run_parallel "${wave2[@]}"
+  if printf '%s\n' "$@" | grep -qx 'playbooks/hosts/log-shipping.yml'; then
+    echo "=== Wave 3/3: Log shipping ==="
+    run_playbook playbooks/hosts/log-shipping.yml
+  fi
+}
+
+if [ "${1:-}" = "__FULL__" ]; then
+  ALL=1
+elif [ -n "${1:-}" ] && [ -f "${1}" ]; then
+  mapfile -t targets < <(python3 scripts/find-affected-playbooks.py "$1")
+  if [ "${#targets[@]}" -eq 0 ]; then
+    echo "No site.yml playbooks affected by the changed files."
+    exit 0
+  fi
+  if [ "${targets[0]}" = "__FULL__" ]; then
+    ALL=1
+  else
+    ALL=0
+  fi
+else
+  ALL=1
+fi
+
+if [ "$ALL" -eq 1 ]; then
+  mapfile -t targets < <(
+    find playbooks/hosts -maxdepth 1 -name '*.yml' -printf 'playbooks/hosts/%f\n' \
+      | sort
+  )
+fi
+
+echo "Running ${#targets[@]} playbook(s) (concurrency=${CONCURRENCY}, forks=${ANSIBLE_FORKS})"
+run_selected "${targets[@]}"
+echo "All selected playbooks completed."

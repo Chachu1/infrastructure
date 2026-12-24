@@ -16,9 +16,6 @@
       raw: which python3 || (apt-get update -qq || true; apt-get install -y -qq python3)
       changed_when: false
 
-    - name: Gather facts
-      setup:
-
 - name: Install Node.js 20
   hosts: frontend
   become: true
