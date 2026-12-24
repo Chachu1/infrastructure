@@ -422,7 +422,7 @@ locals {
     issue-agent = {
       vm_id        = 289
       cores        = 4
-      memory       = 8192
+      memory       = 12288
       disk         = 30
       distro       = "ubuntu"
       ip           = "10.0.0.89/24"
