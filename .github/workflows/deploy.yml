@@ -380,9 +380,8 @@ jobs:
       - name: Run Ansible Playbook
         run: scripts/run-site-parallel.sh
         env:
-          ANSIBLE_SITE_CONCURRENCY: "8"
-        env:
           ANSIBLE_HOST_KEY_CHECKING: "False"
+          ANSIBLE_SITE_CONCURRENCY: "8"
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           WIREGUARD_PRIVATE_KEY: ${{ secrets.WIREGUARD_PRIVATE_KEY }}
           POSTGRES_MOHSIN_PASSWORD: ${{ secrets.POSTGRES_MOHSIN_PASSWORD }}
