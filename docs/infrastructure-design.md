@@ -68,6 +68,10 @@ Internet
 │                                                         │
 │  vmbr1 (private bridge: 10.0.0.0/24)                   │
 │    ├─ uptime-kuma        (10.0.0.51)                    │
+│    ├─ app/services LXCs  (10.0.0.61–89)                 │
+│    ├─ ML/profile LXCs    (10.0.0.90–92)                 │
+│    │    profile-builder / embedding-worker /            │
+│    │    matching-worker (shared /srv/pt-ml → /opt/pt-ml)│
 │    ├─ ...                 (10.0.0.xx)                    │
 │    └─ github-runner       (on vmbr0, DHCP)               │
 │                                                         │
@@ -76,6 +80,14 @@ Internet
 │    └─ phone               (10.10.0.3)                    │
 └─────────────────────────────────────────────────────────┘
 ```
+
+> **Production ML placement (2026-12-25):** matching and profile workloads run
+> as native-systemd LXCs on `germany1`: `profile-builder` (`.90`, VMID 290),
+> `embedding-worker` (`.91`, VMID 291) and CPU-only `matching-worker` (`.92`,
+> VMID 292). The legacy LAN GPU host (`192.168.1.171`, RTX 4090) is retired
+> from production; its Docker Compose files are local/rollback only. See
+> [infrastructure-reference.md](infrastructure-reference.md#ml-and-profile-lxcs-on-germany1-gpu-host-offload-2026-12-25)
+> for runtime/artifact details.
 
 ### Traffic flow
 

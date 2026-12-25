@@ -1,6 +1,6 @@
 # Infrastructure Reference
 
-**Last updated:** 2026-08-25
+**Last updated:** 2026-12-25
 **Proxmox host:** germany1 (168.119.81.167)
 **Domain:** mhlab.me
 
@@ -30,7 +30,11 @@ Internet
 │    ├─ postgres      (10.0.0.20) — PostgreSQL 18         │
 │    ├─ uptime-kuma   (10.0.0.51) — monitoring           │
 │    ├─ github-runner (10.0.0.2)  — CI/CD                │
-│    └─ app LXCs      (10.0.0.61–76) — Price Tracker + ERP svc│
+│    ├─ app LXCs      (10.0.0.61–89) — Price Tracker + ERP + support VMs│
+│    └─ ML LXCs       (10.0.0.90–92) — profile-builder /     │
+│                                      embedding-worker /      │
+│                                      matching-worker         │
+│                                      (share /srv/pt-ml)      │
 │                                                         │
 │  WireGuard client → home network (192.168.12.0/24)      │
 │    └─ gateway IP: 192.168.12.2                          │
@@ -79,33 +83,44 @@ in the public path for application services.
 |       IP        |      Host        |                Role                |
 |-----------------|-----------------|------------------------------------|
 | `10.0.0.1`      |  vmbr1 bridge   |  Proxmox host (gateway for VMs)    |
-| `10.0.0.2`      |  github-runner  |  GitHub Actions self-hosted runner |
-| `10.0.0.10`     |  gateway        |  Reverse proxy, DNS, firewall, VPN |
+| `10.0.0.2`      |  github-runner  |  GitHub Actions self-hosted runner (VMID 200) |
+| `10.0.0.5`      |  wg-hub         |  Private WireGuard hub for the proxy fleet (VMID 281) |
+| `10.0.0.10`     |  gateway        |  Reverse proxy, DNS, firewall, VPN (VMID 100) |
 | `10.0.0.20`     |  postgres       |  PostgreSQL database (VMID 252)    |
-| `10.0.0.51`     |  uptime-kuma    |  Monitoring dashboard              |
+| `10.0.0.51`     |  uptime-kuma    |  Monitoring dashboard (VMID 251)   |
 | `10.0.0.60`     |  —              |  Free (Coolify VM 300 decommissioned) |
-| `10.0.0.61`     |  categorizer    |  Categorizer worker (internal)     |
-| `10.0.0.62`     |  review-api     |  prod-match.mhlab.me (LXC)         |
-| `10.0.0.63`     |  job-tracker-api|  jobs.mhlab.me (LXC)               |
-| `10.0.0.64`     |  dashboard-api  |  dashboard-api.mhlab.me (LXC)      |
-| `10.0.0.65`     |  transform-worker | Transform worker (internal)      |
-| `10.0.0.66`     |  backfill-ui    |  backfill.mhlab.me (LXC)           |
-| `10.0.0.67`     |  screenshot-service | screenshots.mhlab.me (LXC)     |
-| `10.0.0.68`     |  local-scraper  |  Local scraper (internal, headless) |
-| `10.0.0.69`     |  enrichment-worker | Enrichment worker (internal)    |
-| `10.0.0.70`     |  frontend       |  frontend.mhlab.me (LXC)           |
-| `10.0.0.77`     |  devfront       |  devfront.mhlab.me (LXC, feature preview) |
-| `10.0.0.78`     |  devapi         |  Private dev dashboard-api (internal) |
-| `10.0.0.71`     |  pg-backup      |  PostgreSQL backup (internal)      |
-| `10.0.0.72`     |  graylog        |  graylog.mhlab.me (LXC)            |
-| `10.0.0.73`     |  pdp-enricher   |  PDP enrichment worker (internal)  |
-| `10.0.0.74`     |  carrefour-scraper | Carrefour scraper (internal, headed/xvfb) |
-| `10.0.0.75`     |  tailoring-erp  |  tailor.mhlab.me (LXC)             |
-| `10.0.0.76`     |  pvl-verifier   |  PVL price-verification worker (internal, no public port) |
-| `10.0.0.80`     |  proxy-orchestrator | Private proxy control plane (10.0.0.80:8080) |
-| `10.0.0.81`     |  flaresolverr   |  Pinned private shared FlareSolverr (10.0.0.81:8191) |
-| `10.0.0.88`     |  ops-router     |  Ops webhook ingress + private Temporal stack (ops.mhlab.me:8014, webhook paths only) |
-| `10.0.0.89`     |  issue-agent    |  Dedicated internal GitHub Actions runner for Price_Tracker issue agent (no public route; see `docs/issue-agent-rollout.md`) |
+| `10.0.0.61`     |  categorizer    |  Categorizer worker (VMID 260)     |
+| `10.0.0.62`     |  review-api     |  prod-match.mhlab.me (VMID 261)    |
+| `10.0.0.63`     |  job-tracker-api|  jobs.mhlab.me (VMID 262)          |
+| `10.0.0.64`     |  dashboard-api  |  dashboard-api.mhlab.me (VMID 263) |
+| `10.0.0.65`     |  transform-worker | Transform worker (VMID 264)     |
+| `10.0.0.66`     |  backfill-ui    |  backfill.mhlab.me (VMID 265)      |
+| `10.0.0.67`     |  screenshot-service | screenshots.mhlab.me (VMID 266) |
+| `10.0.0.68`     |  local-scraper  |  Local scraper (VMID 267)          |
+| `10.0.0.69`     |  enrichment-worker | Enrichment worker (VMID 268)    |
+| `10.0.0.70`     |  frontend       |  frontend.mhlab.me (VMID 269)      |
+| `10.0.0.71`     |  pg-backup      |  PostgreSQL backup (VMID 270)      |
+| `10.0.0.72`     |  graylog        |  graylog.mhlab.me (VMID 280)       |
+| `10.0.0.73`     |  pdp-enricher   |  PDP enrichment worker (VMID 271)  |
+| `10.0.0.74`     |  carrefour-scraper | Carrefour scraper (VMID 272)    |
+| `10.0.0.75`     |  tailoring-erp  |  tailor.mhlab.me (VMID 273)        |
+| `10.0.0.76`     |  pvl-verifier   |  PVL price-verification worker (VMID 274) |
+| `10.0.0.77`     |  devfront       |  devfront.mhlab.me (VMID 275)      |
+| `10.0.0.78`     |  devapi         |  Private dev dashboard-api (VMID 276) |
+| `10.0.0.79`     |  llm-drain      |  LLM Judge (VMID 277)              |
+| `10.0.0.80`     |  proxy-orchestrator | Private proxy control plane (VMID 282) |
+| `10.0.0.81`     |  flaresolverr   |  Pinned private shared FlareSolverr (VMID 283) |
+| `10.0.0.82`     |  group-materializer | Accepted-pair Executor (VMID 278) |
+| `10.0.0.83`     |  spec-rebuild   |  Deterministic spec rebuild worker (VMID 279) |
+| `10.0.0.84`     |  headscale      |  Tailscale control server (VMID 285) |
+| `10.0.0.85`     |  pdm            |  Proxmox Datacenter Manager (VMID 284) |
+| `10.0.0.86`     |  pbs-primary    |  Proxmox Backup Server (VMID 286)  |
+| `10.0.0.87`     |  headscale-ui   |  Headplane UI (VMID 287)           |
+| `10.0.0.88`     |  ops-router     |  Ops webhook ingress + private Temporal stack (VMID 288) |
+| `10.0.0.89`     |  issue-agent    |  Dedicated internal GitHub Actions runner (VMID 289) |
+| `10.0.0.90`     |  profile-builder | Profile builder + refine drain (VMID 290) |
+| `10.0.0.91`     |  embedding-worker | Nightly remote embedding + FAISS build (VMID 291) |
+| `10.0.0.92`     |  matching-worker | CPU-only matcher FastAPI `:8010` (VMID 292) |
 | `10.0.0.11-19`  |  —              |  Reserved for web applications     |
 | `10.0.0.21-29`  |  —              |  Reserved for databases            |
 | `10.0.0.30-39`  |  —              |  Reserved for monitoring           |
@@ -146,12 +161,49 @@ Publicly routed services (Cloudflare → gateway Caddy → LXC):
 | Dev API      | 10.0.0.78  |  8002     |  internal only (devfront BFF)  |
 | Graylog      | 10.0.0.72  |  9000     |  https://graylog.mhlab.me      |
 | Tailoring ERP | 10.0.0.75 | 8004      |  https://tailor.mhlab.me       |
+| Headscale    | 10.0.0.84  |  8080     |  https://headscale.mhlab.me (DNS-only, not proxied) |
 | Ops Router   | 10.0.0.88  |  8014     |  https://ops.mhlab.me (ONLY `/webhooks/sns` + `/webhooks/github`; see `docs/ops-router-rollout.md`) |
 
-Internal-only services (no public domain): categorizer (61), transform-worker
-(65), local-scraper (68), enrichment-worker (69), pg-backup (71), pdp-enricher
-(73), carrefour-scraper (74), pvl-verifier (76), devapi (78),
-proxy-orchestrator (80), flaresolverr (81), issue-agent (89).
+Internal-only services (no public domain): wg-hub (5), categorizer (61),
+transform-worker (65), local-scraper (68), enrichment-worker (69), pg-backup
+(71), pdp-enricher (73), carrefour-scraper (74), pvl-verifier (76), devapi
+(78), llm-drain (79), proxy-orchestrator (80), flaresolverr (81),
+group-materializer (82), spec-rebuild (83), pdm (85), pbs-primary (86),
+headscale-ui (87), issue-agent (89), profile-builder (90), embedding-worker
+(91), matching-worker (92).
+
+### ML and profile LXCs on germany1 (GPU-host offload, 2026-12-25)
+
+Production matching and profile generation moved off the legacy LAN GPU host
+(`192.168.1.171`, `Ryzen-mint`, RTX 4090) to three native-systemd LXCs on
+`germany1`:
+
+| Host | IP | VMID | Role | Runtime / schedules |
+|---|---:|---:|---|---|
+| `profile-builder` | 10.0.0.90 | 290 | Canonical profile builder + LLM refine drain | Units `profile-builder.service` (`worker.py`) and `profile-refine.service` (`refine_profiles.py --loop --limit 200 --concurrency 8 --max-attempts 3 --cost-cap-usd 1.00 --idle-sleep 300`), one release/venv/env; polls `profile_rebuild_queue`; `USE_NORMALIZED_SPECS=1`, `PROFILE_LLM_MODEL=hy4-flash`, `PROFILE_REFINE_MODEL=hy4-flash`, `LLM_REFINE_ENABLED=true`, `PROFILE_LLM_GENERATION_ENABLED` unset (default `0`) |
+| `embedding-worker` | 10.0.0.91 | 291 | Nightly remote embedding + FAISS build | `embedding-worker.service` is `/usr/bin/sleep infinity`; `embedding-nightly.timer` runs `pipelines/matcher/scripts/run_nightly.sh` at `01:30 UTC` (`05:30 Asia/Dubai`), before the `02:00 UTC` matcher tick. Remote OpenAI-compatible embeddings via `ml/embedding_client.py`: `google/gemini-embedding-001` through OpenRouter at 1024 dims; `ENCODER_BACKEND=remote`, `MATCHER_DATA_DIR=/opt/pt-ml`, `MATCHER_FAISS_NO_UPLOAD=1`, artifact `normalized-v3`; slim `requirements-embedding.txt` (no torch/sentence-transformers) |
+| `matching-worker` | 10.0.0.92 | 292 | CPU-only matcher FastAPI | `uvicorn api:app --host 0.0.0.0 --port 8010`; `/health` reports `gpus: 0`; slim `requirements-matcher.txt` (faiss-cpu, CPU xgboost, no torch); `MATCHER_XGB_DEVICE=cpu`, `MATCHER_ARTIFACT_VERSION=normalized-v3`, `MATCHER_V3_VERSION=v8`, paths under `/opt/pt-ml/{encodings,faiss}/normalized-v3` and `/opt/pt-ml/models/v8`; also `ship-provenance.timer` every 5 min and `triage-nightly.timer` at `04:00 UTC` |
+
+- **Shared ML artifacts:** host directory `/srv/pt-ml` on `germany1` is
+  bind-mounted at `/opt/pt-ml` into both `embedding-worker` and
+  `matching-worker`; app users/groups use uid/gid `1500`. Active directories:
+  `encodings/normalized-v3`, `faiss/normalized-v3`, `models/v8`,
+  `provenance/`. Keep prior `normalized-v2` / `v7` directories for rollback.
+- **Trigger:** `job-tracker-api` has `MATCHER_V3_ENABLED=true`,
+  `MATCHER_TRIGGER_ENABLED=false`, `MATCHER_V3_API_URL=http://10.0.0.92:8010`,
+  and dispatches `POST /run` with `X-Matcher-Token` every 10 minutes when a
+  pipeline run is terminal.
+- **Legacy GPU host state:** old `matching-worker-v3-1`,
+  `profile-builder-1` and `refine-drain-1` containers are stopped for
+  production and old user crons were removed after cutover. The host is
+  retained only for local/rollback use (`ollama-1` is a local dev/OpenCode
+  helper, not production pipeline). Rollback artifact directories remain on the
+  old host; the runbook is
+  `Price_Tracker/.agents/playbooks/deploy-matching-worker-v3.md`.
+- **Deploy:** `deploy-app` supports `profile-builder`, `embedding-worker` and
+  `matching-worker` via their per-service vars/playbooks (`app_archive_paths`
+  include `pipelines/matcher` or `pipelines/profile-builder`, `shared/python`,
+  `sql`).
 
 > **`issue-agent` (10.0.0.89, VMID 289)** is the dedicated internal runner host
 > for the generic Price_Tracker issue agent (three self-hosted GitHub Actions
