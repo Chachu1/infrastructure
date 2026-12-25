@@ -1,0 +1,65 @@
+---
+# profile-builder - deterministic profile builder + LLM refine drain (native
+# systemd + venv), LXC. The main unit runs worker.py; the profile-refine extra
+# unit runs refine_profiles.py --loop from the same release/venv/env.
+# Internal worker, no HTTP listener; health checked via systemd active.
+# Run standalone: ansible-playbook playbooks/hosts/profile-builder.yml
+
+- name: Bootstrap profile-builder
+  hosts: profile-builder
+  gather_facts: false
+  tasks:
+    - name: Wait for SSH
+      wait_for_connection:
+        timeout: 60
+
+    - name: Install Python
+      raw: which python3 || (apt-get update -qq || true; apt-get install -y -qq python3)
+      changed_when: false
+
+- name: Configure profile-builder
+  hosts: profile-builder
+  vars:
+    dns_configured: true
+    app_name: profile-builder
+    app_user: profile-builder
+    app_group: profile-builder
+    app_port: 8000
+    app_health_path: /health
+    app_health_port: 8000
+    app_health_check: "systemd"
+    app_working_dir: "/opt/profile-builder/current/pipelines/profile-builder"
+    app_requirements: "pipelines/profile-builder/requirements.txt"
+    app_archive_paths: ["pipelines/profile-builder", "shared/python", "sql"]
+    app_python_version: "3.12"
+    app_service_exec: "/opt/profile-builder/current/venv/bin/python -u worker.py"
+    app_restart: always
+    app_env_vars: &profile_builder_env
+      APP_ENV: production
+      USE_NORMALIZED_SPECS: "1"
+      PROFILE_LLM_MODEL: "hy4-flash"
+      PROFILE_LLM_REASONING_EFFORT: "none"
+      PROFILE_REFINE_MODEL: "hy4-flash"
+      PROFILE_REFINE_REASONING_EFFORT: "none"
+      LLM_REFINE_ENABLED: "true"
+      # PROFILE_LLM_GENERATION_ENABLED intentionally left unset (code default 0).
+    app_secrets: &profile_builder_secrets
+      PG_DSN: "{{ lookup('env', 'PG_DSN') }}"
+      OPENCODE_API_KEY: "{{ lookup('env', 'OPENCODE_API_KEY', default='') }}"
+    app_extra_units:
+      - name: profile-refine
+        description: "Refine unresolved profile fields via LLM drain"
+        working_dir: "/opt/profile-builder/current/pipelines/profile-builder"
+        exec: "/opt/profile-builder/current/venv/bin/python -u refine_profiles.py --loop --limit 200 --concurrency 8 --max-attempts 3 --cost-cap-usd 1.00 --idle-sleep 300"
+        restart: always
+        env: *profile_builder_env
+        env_secrets: *profile_builder_secrets
+  pre_tasks:
+    - name: Check distribution is supported
+      assert:
+        that:
+          - ansible_distribution in ['Debian', 'Ubuntu']
+        fail_msg: "app_systemd requires Debian or Ubuntu, got {{ ansible_distribution }} {{ ansible_distribution_version }}"
+  roles:
+    - common
+    - app_systemd

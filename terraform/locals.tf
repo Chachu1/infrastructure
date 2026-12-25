@@ -429,6 +429,61 @@ locals {
       internal_dns = "issue-agent"
     }
 
+    # ── GPU-host offload (native systemd LXCs on germany1) ────────────────
+    # profile-builder runs both the deterministic profile worker and the
+    # refine_profiles.py LLM drain as an extra systemd unit from one release.
+    profile-builder = {
+      vm_id        = 290
+      cores        = 2
+      memory       = 4096
+      swap         = 1024
+      disk         = 20
+      distro       = "ubuntu"
+      ip           = "10.0.0.90/24"
+      internal_dns = "profile-builder"
+    }
+
+    # embedding-worker is timer-driven (nightly remote-API encoder + FAISS
+    # build). /srv/pt-ml on germany1 is bind-mounted at /opt/pt-ml so the
+    # artifacts are shared with matching-worker.
+    embedding-worker = {
+      vm_id        = 291
+      cores        = 4
+      memory       = 8192
+      swap         = 2048
+      disk         = 20
+      distro       = "ubuntu"
+      ip           = "10.0.0.91/24"
+      internal_dns = "embedding-worker"
+      mount_points = [
+        {
+          volume = "/srv/pt-ml"
+          path   = "/opt/pt-ml"
+          shared = true
+        },
+      ]
+    }
+
+    # matching-worker serves the CPU-only FastAPI matcher on :8010 and runs
+    # provenance shipping + nightly review-queue triage timers.
+    matching-worker = {
+      vm_id        = 292
+      cores        = 6
+      memory       = 12288
+      swap         = 2048
+      disk         = 20
+      distro       = "ubuntu"
+      ip           = "10.0.0.92/24"
+      internal_dns = "matching-worker"
+      mount_points = [
+        {
+          volume = "/srv/pt-ml"
+          path   = "/opt/pt-ml"
+          shared = true
+        },
+      ]
+    }
+
     # Example VM (uncomment to add a VM service):
     # my-vm = {
     #   type   = "vm"

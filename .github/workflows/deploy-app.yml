@@ -49,7 +49,7 @@ jobs:
           SERVICE="${{ github.event.client_payload.service }}"
           SHA="${{ github.event.client_payload.sha }}"
           case "$SERVICE" in
-            categorizer|review-api|enrichment-worker|pdp-enricher|local-scraper|carrefour-scraper|screenshot-service|pvl-verifier|job-tracker-api|dashboard-api|devapi|transform-worker|backfill-ui|frontend|devfront|pg-backup|tailoring-erp|llm-drain|group-materializer|spec-rebuild|ops-router)
+            categorizer|review-api|enrichment-worker|pdp-enricher|local-scraper|carrefour-scraper|screenshot-service|pvl-verifier|job-tracker-api|dashboard-api|devapi|transform-worker|backfill-ui|frontend|devfront|pg-backup|tailoring-erp|llm-drain|group-materializer|spec-rebuild|ops-router|profile-builder|matching-worker|embedding-worker)
               ;;
             *)
               echo "::error::service '$SERVICE' not in allowlist"
@@ -69,6 +69,8 @@ jobs:
         run: ansible-playbook playbooks/deploy.yml -e service=${{ steps.validate.outputs.service }} -e sha=${{ steps.validate.outputs.sha }}
         env:
           ANSIBLE_HOST_KEY_CHECKING: "False"
+          # Used by app_secret_files (matching-worker provenance SSH key).
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           # Read-only, repo-scoped deploy keys. No PAT is stored in the LXC.
           PRICE_TRACKER_DEPLOY_KEY: ${{ secrets.PRICE_TRACKER_DEPLOY_KEY }}
           TAILORING_SYSTEM_DEPLOY_KEY: ${{ secrets.TAILORING_SYSTEM_DEPLOY_KEY }}

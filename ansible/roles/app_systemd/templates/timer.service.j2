@@ -1,0 +1,14 @@
+[Unit]
+Description={{ item.description | default(item.name) }}
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User={{ app_user }}
+Group={{ app_group }}
+WorkingDirectory={{ item.working_dir | default(app_working_dir) }}
+EnvironmentFile=/etc/{{ app_name }}/env
+ExecStart={{ item.exec }}
+StandardOutput=journal
+StandardError=journal

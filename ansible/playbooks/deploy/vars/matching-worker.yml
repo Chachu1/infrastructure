@@ -1,0 +1,66 @@
+---
+# Per-service vars for matching-worker (used by playbooks/deploy.yml).
+#
+# CPU-only FastAPI matcher on :8010 plus provenance shipping (every 5 min) and
+# nightly review-queue triage (04:00 UTC) timers. Mirrors
+# playbooks/hosts/matching-worker.yml - keep both in sync.
+
+app_name: matching-worker
+app_user: matching-worker
+app_group: matching-worker
+# Shared /opt/pt-ml bind mount uses uid/gid 1500 on both ML LXCs.
+app_user_uid: 1500
+app_group_gid: 1500
+app_port: 8010
+app_health_path: /health
+app_health_port: 8010
+app_health_check: "http"
+app_restart: always
+app_python_version: "3.12"
+app_packages:
+  - libgomp1
+app_working_dir: "/opt/matching-worker/current/pipelines/matcher"
+app_requirements: "pipelines/matcher/requirements-matcher.txt"
+app_archive_paths: ["pipelines/matcher", "shared/python", "sql"]
+app_repo_url: "https://github.com/Chachu1/Price_Tracker.git"
+app_branch: main
+app_keep_releases: 2
+app_service_exec: "/opt/matching-worker/current/venv/bin/uvicorn api:app --host 0.0.0.0 --port 8010"
+app_env_vars:
+  APP_ENV: production
+  MATCHER_ARTIFACT_VERSION: "normalized-v3"
+  MATCHER_V3_VERSION: "v8"
+  MATCHER_V3_PORT: "8010"
+  MATCHER_V3_DRY_RUN: "false"
+  MATCHER_V3_EMBEDDINGS_DIR: "/opt/pt-ml/encodings/normalized-v3"
+  MATCHER_V3_FAISS_DIR: "/opt/pt-ml/faiss/normalized-v3"
+  MATCHER_V3_MODELS_DIR: "/opt/pt-ml/models/v8"
+  MATCHER_PROVENANCE_DIR: "/opt/pt-ml/provenance"
+  MATCHER_XGB_DEVICE: "cpu"
+  PG_STATEMENT_TIMEOUT_MS: "120000"
+  PROVENANCE_HOST_DIR: "/opt/pt-ml/provenance"
+  PROVENANCE_SSH_DEST: "root@10.0.0.20"
+  PROVENANCE_REMOTE_DIR: "/home/mohsin/matcher-provenance"
+  PROVENANCE_KEEP_DAYS: "30"
+  PROVENANCE_SSH_KEY: "/opt/matching-worker/shared/provenance_key"
+# Secrets are injected from GitHub Actions env at deploy time. Add/rename keys
+# here to match the app's needs; empty values are written verbatim.
+app_secrets:
+  PG_DSN: "{{ lookup('env', 'PG_DSN') }}"
+  MATCHER_V3_API_TOKEN: "{{ lookup('env', 'MATCHER_V3_API_TOKEN', default='') }}"
+# Provenance shipping SSH key (newline-terminated), installed 0600.
+app_secret_files:
+  - path: "/opt/matching-worker/shared/provenance_key"
+    content: "{{ lookup('env', 'SSH_PRIVATE_KEY') }}\n"
+    mode: "0600"
+app_timers:
+  - name: ship-provenance
+    description: "Ship matcher reject-provenance Parquet files to Postgres host"
+    exec: "/bin/bash /opt/matching-worker/current/pipelines/matcher/scripts/ship_provenance.sh"
+    on_calendar: "*-*-* *:00/5:00"
+    persistent: true
+  - name: triage-nightly
+    description: "Nightly deterministic review-queue triage"
+    exec: "/bin/bash /opt/matching-worker/current/pipelines/matcher/scripts/triage_nightly.sh"
+    on_calendar: "*-*-* 04:00:00 UTC"
+    persistent: true

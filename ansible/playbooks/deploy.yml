@@ -244,6 +244,15 @@
           become: true
           loop: "{{ app_extra_units | default([]) }}"
 
+        - name: Restart and enable timers
+          systemd:
+            name: "{{ item.name }}.timer"
+            state: restarted
+            enabled: true
+          become: true
+          loop: "{{ app_timers | default([]) }}"
+          when: app_timers is defined
+
         - name: Wait for health endpoint (http)
           uri:
             url: "http://127.0.0.1:{{ app_health_port }}{{ app_health_path }}"

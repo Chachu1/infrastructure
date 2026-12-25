@@ -7,6 +7,7 @@
   group:
     name: "{{ app_group }}"
     system: true
+    gid: "{{ app_group_gid if (app_group_gid | default('') | string | length > 0) else omit }}"
 
 - name: Create application user
   user:
@@ -16,6 +17,7 @@
     shell: /usr/sbin/nologin
     home: "/opt/{{ app_name }}"
     create_home: false
+    uid: "{{ app_user_uid if (app_user_uid | default('') | string | length > 0) else omit }}"
 
 - name: Create application directories
   file:
@@ -148,6 +150,20 @@
   include_role:
     name: app_secrets
 
+- name: Install application secret files
+  copy:
+    content: "{{ item.content }}"
+    dest: "{{ item.path }}"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "{{ item.mode | default('0600') }}"
+  loop: "{{ app_secret_files }}"
+  no_log: true
+
 - name: Provision extra systemd units
   include_tasks: extra_units.yml
   when: app_extra_units | length > 0
+
+- name: Provision timer units
+  include_tasks: timers.yml
+  when: app_timers | length > 0

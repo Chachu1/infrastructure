@@ -1,0 +1,10 @@
+[Unit]
+Description={{ item.description | default(item.name) }} timer
+
+[Timer]
+OnCalendar={{ item.on_calendar }}
+Persistent={{ 'true' if (item.persistent | default(true) | bool) else 'false' }}
+Unit={{ item.name }}.service
+
+[Install]
+WantedBy=timers.target

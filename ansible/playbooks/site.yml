@@ -52,4 +52,7 @@
 - import_playbook: hosts/spec-rebuild.yml
 - import_playbook: hosts/ops-router.yml
 - import_playbook: hosts/issue-agent.yml
+- import_playbook: hosts/profile-builder.yml
+- import_playbook: hosts/matching-worker.yml
+- import_playbook: hosts/embedding-worker.yml
 - import_playbook: hosts/log-shipping.yml

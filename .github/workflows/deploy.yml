@@ -402,6 +402,10 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           EVENT_BEFORE: ${{ github.event.before }}
           EVENT_AFTER: ${{ github.event.after }}
+          # Used by app_secret_files (matching-worker provenance SSH key).
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          # Shared Postgres DSN for host playbooks that render app secrets.
+          PG_DSN: ${{ secrets.PG_DSN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           WIREGUARD_PRIVATE_KEY: ${{ secrets.WIREGUARD_PRIVATE_KEY }}
           POSTGRES_MOHSIN_PASSWORD: ${{ secrets.POSTGRES_MOHSIN_PASSWORD }}
@@ -440,5 +444,7 @@ jobs:
           # its .runner registration (first rollout / replacement).
           INFRA_RUNNER_TOKEN: ${{ secrets.INFRA_RUNNER_TOKEN }}
           JOB_TRACKER_API_TOKEN: ${{ secrets.JOB_TRACKER_API_TOKEN }}
+          MATCHER_V3_API_TOKEN: ${{ secrets.MATCHER_V3_API_TOKEN }}
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          OPENROUTER_MATCHER_KEY: ${{ secrets.OPENROUTER_MATCHER_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
