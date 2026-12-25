@@ -1,0 +1,49 @@
+---
+# Per-service vars for embedding-worker (used by playbooks/deploy.yml).
+#
+# Timer-driven nightly remote-API encoder + FAISS build. The main unit is an
+# idle sleep; the embedding-nightly timer (01:30 UTC) is the real entrypoint.
+# Mirrors playbooks/hosts/embedding-worker.yml - keep both in sync.
+
+app_name: embedding-worker
+app_user: embedding-worker
+app_group: embedding-worker
+# Shared /opt/pt-ml bind mount uses uid/gid 1500 on both ML LXCs.
+app_user_uid: 1500
+app_group_gid: 1500
+app_port: 8000
+app_health_path: /health
+app_health_port: 8000
+app_health_check: "systemd"
+app_description: "Embedding worker (timer-driven nightly encoder + FAISS build)"
+app_restart: always
+app_python_version: "3.12"
+app_working_dir: "/opt/embedding-worker/current/pipelines/matcher"
+app_requirements: "pipelines/matcher/requirements-embedding.txt"
+app_archive_paths: ["pipelines/matcher", "shared/python", "sql"]
+app_repo_url: "https://github.com/Chachu1/Price_Tracker.git"
+app_branch: main
+app_keep_releases: 2
+app_service_exec: "/usr/bin/sleep infinity"
+app_env_vars:
+  APP_ENV: production
+  ENCODER_BACKEND: "remote"
+  MATCHER_ARTIFACT_VERSION: "normalized-v3"
+  MATCHER_DATA_DIR: "/opt/pt-ml"
+  MATCHER_PYTHON: "/opt/embedding-worker/current/venv/bin/python"
+  MATCHER_FAISS_NO_UPLOAD: "1"
+  # ENCODER_API_PROVIDER intentionally unset: the encoder auto-routes by
+  # model id.
+# Secrets are injected from GitHub Actions env at deploy time. Add/rename keys
+# here to match the app's needs; empty values are written verbatim.
+app_secrets:
+  PG_DSN: "{{ lookup('env', 'PG_DSN') }}"
+  OPENCODE_API_KEY: "{{ lookup('env', 'OPENCODE_API_KEY', default='') }}"
+  # OPENROUTER_MATCHER_KEY falls back to OPENROUTER_API_KEY for compatibility.
+  OPENROUTER_MATCHER_KEY: "{{ lookup('env', 'OPENROUTER_MATCHER_KEY', default=lookup('env', 'OPENROUTER_API_KEY', default='')) }}"
+app_timers:
+  - name: embedding-nightly
+    description: "Nightly remote-API embedding + FAISS build"
+    exec: "/bin/bash /opt/embedding-worker/current/pipelines/matcher/scripts/run_nightly.sh"
+    on_calendar: "*-*-* 01:30:00 UTC"
+    persistent: true

@@ -27,6 +27,17 @@
     update_cache: yes
     cache_valid_time: 3600
 
+# Shared ML artifacts bind-mounted into matching-worker and embedding-worker
+# at /opt/pt-ml. Both LXCs run their app user/group as uid/gid 1500 so files
+# written by one host remain readable/writable by the other.
+- name: Ensure shared ML artifact directory exists
+  ansible.builtin.file:
+    path: /srv/pt-ml
+    state: directory
+    owner: "1500"
+    group: "1500"
+    mode: "0775"
+
 - name: Deploy cloud image update script
   ansible.builtin.copy:
     src: update-cloud-images.sh

@@ -9,6 +9,12 @@ app_user: "{{ app_name }}"
 app_group: "{{ app_name }}"
 app_deploy_user: "{{ app_user }}"
 
+# Optional numeric uid/gid for the app user/group. Empty omits the argument
+# (normal system-account allocation). Set both to 1500 on LXCs that share a
+# bind-mounted host directory so file ownership is compatible across hosts.
+app_user_uid: ""
+app_group_gid: ""
+
 app_port: 8000
 app_health_path: "/health"
 app_health_port: "{{ app_port }}"
@@ -37,6 +43,17 @@ app_secrets: {}
 # browser worker). Installed during provisioning and on every deploy, so a
 # service deploy is self-contained and does not depend on site.yml.
 app_packages: []
+
+# Secret files installed verbatim (e.g. an SSH private key for a timer job).
+# Each entry is a dict: path, content, mode (default 0600). Installed with
+# no_log so the content never appears in Ansible output.
+app_secret_files: []
+
+# Timer-driven oneshot jobs. Each entry is a dict:
+#   name, description, exec, working_dir (default app_working_dir),
+#   on_calendar, persistent (default true).
+# Renders /etc/systemd/system/<name>.service and <name>.timer.
+app_timers: []
 
 # Merged env written to /etc/{{ app_name }}/env (app_env_vars win over secrets
 # on key collisions).

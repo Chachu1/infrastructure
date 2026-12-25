@@ -1,0 +1,70 @@
+---
+# embedding-worker - timer-driven nightly remote-API encoder + FAISS build
+# (native systemd + venv), LXC. The main unit is an idle sleep; the real
+# entrypoint is the embedding-nightly timer (01:30 UTC = 05:30 Asia/Dubai,
+# before the 02:00 UTC matcher tick). Reads/writes shared artifacts under
+# /opt/pt-ml (bind-mounted /srv/pt-ml on germany1).
+# Run standalone: ansible-playbook playbooks/hosts/embedding-worker.yml
+
+- name: Bootstrap embedding-worker
+  hosts: embedding-worker
+  gather_facts: false
+  tasks:
+    - name: Wait for SSH
+      wait_for_connection:
+        timeout: 60
+
+    - name: Install Python
+      raw: which python3 || (apt-get update -qq || true; apt-get install -y -qq python3)
+      changed_when: false
+
+- name: Configure embedding-worker
+  hosts: embedding-worker
+  vars:
+    dns_configured: true
+    app_name: embedding-worker
+    app_user: embedding-worker
+    app_group: embedding-worker
+    # Shared /opt/pt-ml bind mount uses uid/gid 1500 on both ML LXCs.
+    app_user_uid: 1500
+    app_group_gid: 1500
+    app_port: 8000
+    app_health_path: /health
+    app_health_port: 8000
+    app_health_check: "systemd"
+    app_description: "Embedding worker (timer-driven nightly encoder + FAISS build)"
+    app_working_dir: "/opt/embedding-worker/current/pipelines/matcher"
+    app_requirements: "pipelines/matcher/requirements-embedding.txt"
+    app_archive_paths: ["pipelines/matcher", "shared/python", "sql"]
+    app_python_version: "3.12"
+    app_service_exec: "/usr/bin/sleep infinity"
+    app_restart: always
+    app_env_vars:
+      APP_ENV: production
+      ENCODER_BACKEND: "remote"
+      MATCHER_ARTIFACT_VERSION: "normalized-v3"
+      MATCHER_DATA_DIR: "/opt/pt-ml"
+      MATCHER_PYTHON: "/opt/embedding-worker/current/venv/bin/python"
+      MATCHER_FAISS_NO_UPLOAD: "1"
+      # ENCODER_API_PROVIDER intentionally unset: the encoder auto-routes by
+      # model id.
+    app_secrets:
+      PG_DSN: "{{ lookup('env', 'PG_DSN') }}"
+      OPENCODE_API_KEY: "{{ lookup('env', 'OPENCODE_API_KEY', default='') }}"
+      # OPENROUTER_MATCHER_KEY falls back to OPENROUTER_API_KEY for compatibility.
+      OPENROUTER_MATCHER_KEY: "{{ lookup('env', 'OPENROUTER_MATCHER_KEY', default=lookup('env', 'OPENROUTER_API_KEY', default='')) }}"
+    app_timers:
+      - name: embedding-nightly
+        description: "Nightly remote-API embedding + FAISS build"
+        exec: "/bin/bash /opt/embedding-worker/current/pipelines/matcher/scripts/run_nightly.sh"
+        on_calendar: "*-*-* 01:30:00 UTC"
+        persistent: true
+  pre_tasks:
+    - name: Check distribution is supported
+      assert:
+        that:
+          - ansible_distribution in ['Debian', 'Ubuntu']
+        fail_msg: "app_systemd requires Debian or Ubuntu, got {{ ansible_distribution }} {{ ansible_distribution_version }}"
+  roles:
+    - common
+    - app_systemd

@@ -37,6 +37,15 @@ resource "proxmox_virtual_environment_container" "app" {
     size         = each.value.disk
   }
 
+  dynamic "mount_point" {
+    for_each = try(each.value.mount_points, [])
+    content {
+      volume = mount_point.value.volume
+      path   = mount_point.value.path
+      shared = try(mount_point.value.shared, false)
+    }
+  }
+
   network_interface {
     name   = "eth0"
     bridge = local.network.bridge

@@ -1,0 +1,35 @@
+---
+# Timer-driven oneshot jobs (e.g. nightly builds, periodic provenance shipping).
+# Each timer shares the app user, release dir and /etc/<app>/env file.
+
+- name: Render timer service units
+  template:
+    src: timer.service.j2
+    dest: "/etc/systemd/system/{{ item.name }}.service"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ app_timers }}"
+  register: _app_timer_services
+
+- name: Render timer units
+  template:
+    src: timer.timer.j2
+    dest: "/etc/systemd/system/{{ item.name }}.timer"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ app_timers }}"
+  register: _app_timer_units
+
+- name: Reload systemd for timers
+  systemd:
+    daemon_reload: true
+  when: _app_timer_services.changed or _app_timer_units.changed
+
+- name: Enable and start timers
+  systemd:
+    name: "{{ item.name }}.timer"
+    state: "{{ 'started' if app_current.stat.exists else 'stopped' }}"
+    enabled: true
+  loop: "{{ app_timers }}"
