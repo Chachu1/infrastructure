@@ -50,6 +50,7 @@
 - import_playbook: hosts/llm-drain.yml
 - import_playbook: hosts/group-materializer.yml
 - import_playbook: hosts/spec-rebuild.yml
+- import_playbook: hosts/research-enricher.yml
 - import_playbook: hosts/ops-router.yml
 - import_playbook: hosts/issue-agent.yml
 - import_playbook: hosts/profile-builder.yml

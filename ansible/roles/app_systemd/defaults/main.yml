@@ -28,6 +28,11 @@ app_keep_releases: 2
 # (+ sql where needed) so the release does not include the matcher data.
 app_archive_paths: []
 
+# Optional headless OpenCode CLI toolchain (Node.js >= 20 + pinned global
+# @opencode/cli). Empty app_opencode_cli_version disables installation.
+app_node_major: "20"
+app_opencode_cli_version: ""
+
 # Non-secret environment for the app (rendered into /etc/{{ app_name }}/env).
 app_env_vars: {}
 

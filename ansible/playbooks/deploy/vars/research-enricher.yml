@@ -1,0 +1,45 @@
+---
+# Per-service vars for research-enricher (used by playbooks/deploy.yml).
+# Native LXC worker: claims product_research_requests, runs the restricted
+# headless OpenCode research agent (websearch + webfetch only), validates
+# dossiers, projects model_spec_corrections, and direct-writes listings.
+# Mirrors playbooks/hosts/research-enricher.yml - keep both in sync.
+
+app_name: research-enricher
+app_user: research-enricher
+app_group: research-enricher
+app_port: 8000
+app_health_path: /health
+app_health_port: 8000
+app_health_check: "systemd"
+app_restart: always
+app_working_dir: "/opt/research-enricher/current"
+app_requirements: "workers/research-enricher/requirements.txt"
+app_archive_paths: ["workers/research-enricher", "shared/python", "sql"]
+app_repo_url: "https://github.com/Chachu1/Price_Tracker.git"
+app_branch: main
+app_keep_releases: 2
+app_python_version: "3.12"
+# Restricted headless OpenCode agent toolchain (pinned, same version as the
+# issue-agent runner).
+app_node_major: "20"
+app_opencode_cli_version: "2.5.1"
+app_service_exec: "/opt/research-enricher/current/venv/bin/python -u workers/research-enricher/worker.py"
+app_env_vars:
+  APP_ENV: production
+  MODE: continuous
+  WORKER_ID: research-enricher
+  RESEARCH_MODEL: "opencode-go/deepseek-v4.1-flash"
+  RESEARCH_PROVIDER: "opencode-go"
+  RESEARCH_CONCURRENCY: "2"
+  RESEARCH_MAX_ATTEMPTS: "3"
+  RESEARCH_STALE_CLAIM_SECONDS: "600"
+  RESEARCH_SUBPROCESS_TIMEOUT_SECONDS: "900"
+  RESEARCH_COST_CAP_USD: "5.00"
+  RESEARCH_DOSSIER_TTL_DAYS: "90"
+  RESEARCH_POLL_INTERVAL: "15"
+  RESEARCH_CATCHUP_INTERVAL_SECONDS: "300"
+  RESEARCH_CATCHUP_LIMIT: "200"
+app_secrets:
+  PG_DSN: "{{ lookup('env', 'PG_DSN') }}"
+  OPENCODE_API_KEY: "{{ lookup('env', 'OPENCODE_API_KEY', default='') }}"

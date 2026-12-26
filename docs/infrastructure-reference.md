@@ -121,6 +121,7 @@ in the public path for application services.
 | `10.0.0.90`     |  profile-builder | Profile builder + refine drain (VMID 290) |
 | `10.0.0.91`     |  embedding-worker | Nightly remote embedding + FAISS build (VMID 291) |
 | `10.0.0.92`     |  matching-worker | CPU-only matcher FastAPI `:8010` (VMID 292) |
+| `10.0.0.93`     |  research-enricher | Model research + identity resolution worker (VMID 293) |
 | `10.0.0.11-19`  |  —              |  Reserved for web applications     |
 | `10.0.0.21-29`  |  —              |  Reserved for databases            |
 | `10.0.0.30-39`  |  —              |  Reserved for monitoring           |
@@ -170,7 +171,17 @@ transform-worker (65), local-scraper (68), enrichment-worker (69), pg-backup
 (78), llm-drain (79), proxy-orchestrator (80), flaresolverr (81),
 group-materializer (82), spec-rebuild (83), pdm (85), pbs-primary (86),
 headscale-ui (87), issue-agent (89), profile-builder (90), embedding-worker
-(91), matching-worker (92).
+(91), matching-worker (92), research-enricher (93).
+
+### research-enricher (10.0.0.93, VMID 293)
+
+Dedicated internal worker for model-level research dossiers and identity
+resolution (`docs/agents/model-research-dossier.md` in `Price_Tracker`). Runs
+the pinned `@opencode/cli@2.5.1` headless agent restricted to `websearch` and
+`webfetch`, with `RESEARCH_MODEL=opencode-go/deepseek-v4.1-flash` and the
+`OPENCODE_API_KEY` secret. Concurrency 2, max 3 attempts, stale-claim reclaim,
+global cost cap per loop, and a periodic catch-up scan. Deployed via
+`deploy-app` (`workers/research-enricher` + `shared/python` + `sql`).
 
 ### ML and profile LXCs on germany1 (GPU-host offload, 2026-12-25)
 
