@@ -85,6 +85,7 @@ dns_records:
   proxmox: 10.0.0.1
   proxy-orchestrator: 10.0.0.80
   pvl-verifier: 10.0.0.76
+  research-enricher: 10.0.0.93
   review-api: 10.0.0.62
   screenshot-service: 10.0.0.67
   spec-rebuild: 10.0.0.83
