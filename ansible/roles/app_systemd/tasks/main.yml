@@ -108,6 +108,74 @@
   command: /usr/local/bin/uv --version
   when: uv_install is not skipped
 
+# ── Optional headless OpenCode CLI toolchain ────────────────────────────────
+- name: Read installed Node.js major version
+  shell: |
+    set -euo pipefail
+    if command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then
+      node -p 'process.versions.node.split(".")[0]'
+    else
+      echo 0
+    fi
+  args:
+    executable: /bin/bash
+  register: app_node_major_installed
+  changed_when: false
+  check_mode: false
+  when: app_opencode_cli_version | length > 0
+
+- name: Install NodeSource Node.js repository and runtime
+  shell: |
+    set -euo pipefail
+    apt-get update -qq
+    apt-get install -y -qq ca-certificates curl gnupg
+    curl -fsSL --retry 3 https://deb.nodesource.com/setup_{{ app_node_major }}.x | bash -
+    apt-get install -y -qq nodejs
+  args:
+    executable: /bin/bash
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+  when:
+    - app_opencode_cli_version | length > 0
+    - (app_node_major_installed.stdout | default('0') | trim | int) < (app_node_major | int)
+
+- name: Check pinned @opencode/cli global install
+  shell: |
+    set -euo pipefail
+    command -v opencode >/dev/null 2>&1
+    want="{{ app_opencode_cli_version }}"
+    version="$(npm list -g --depth=0 @opencode/cli 2>/dev/null | awk '/@opencode\/cli@/ { sub(/.*@opencode\/cli@/, ""); print $1 }')"
+    test "$version" = "$want"
+  args:
+    executable: /bin/bash
+  register: app_opencode_cli_check
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: app_opencode_cli_version | length > 0
+
+- name: Install pinned OpenCode CLI globally
+  command: npm install -g "@opencode/cli@{{ app_opencode_cli_version }}"
+  environment:
+    npm_config_fund: "false"
+    npm_config_audit: "false"
+  when:
+    - app_opencode_cli_version | length > 0
+    - app_opencode_cli_check.rc != 0
+
+- name: Verify pinned OpenCode CLI version
+  shell: |
+    set -euo pipefail
+    test -x "$(command -v opencode)"
+    want="{{ app_opencode_cli_version }}"
+    version="$(opencode --version)"
+    grep -Fq "$want" <<<"$version"
+    printf '%s\n' "$version"
+  args:
+    executable: /bin/bash
+  changed_when: false
+  when: app_opencode_cli_version | length > 0
+
 - name: Render app env file
   template:
     src: env.j2

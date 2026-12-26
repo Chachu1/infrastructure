@@ -484,6 +484,19 @@ locals {
       ]
     }
 
+    # Model research worker: identity resolution + evidence-backed model
+    # dossiers. Runs the restricted headless OpenCode CLI (websearch/webfetch
+    # only) at concurrency 2; internal-only, no HTTP listener.
+    research-enricher = {
+      vm_id        = 293
+      cores        = 2
+      memory       = 4096
+      disk         = 12
+      distro       = "ubuntu"
+      ip           = "10.0.0.93/24"
+      internal_dns = "research-enricher"
+    }
+
     # Example VM (uncomment to add a VM service):
     # my-vm = {
     #   type   = "vm"
