@@ -3,6 +3,8 @@
 # systemd + venv), LXC. Runs the restricted headless OpenCode CLI
 # (websearch/webfetch only) with the OpenCode Go key. Internal worker, no HTTP
 # listener; health checked via systemd active.
+# The app_systemd role installs Node 20 + pinned @opencode/cli 2.5.1 via the
+# app_node_major/app_opencode_cli_version vars below.
 # Run standalone: ansible-playbook playbooks/hosts/research-enricher.yml
 
 - name: Bootstrap research-enricher
