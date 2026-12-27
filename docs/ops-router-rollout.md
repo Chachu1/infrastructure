@@ -213,7 +213,9 @@ existing Postgres LXC (after migration `086` creates schema/tables):
   `default_transaction_read_only=on`; `USAGE` on `public` and `SELECT` on
   `public.pipeline_runs`, `public.pipeline_tasks`, `public.scrape_job_catalog`,
   `public.price_verification_jobs`, `public.price_proof_jobs`,
-  `public.products`; no `ops_router` schema access.
+  `public.products`, `public.match_materialize_conflicts`,
+  `public.match_review_queue`, `public.product_groups`,
+  `public.product_group_members`; no `ops_router` schema access.
 - `PUBLIC` loses `ops_router` schema/table/sequence privileges; only the app
   role gets granular grants.
 
@@ -301,6 +303,8 @@ Recommended clean order:
 | `OPS_ROUTER_APPROVER_LOGINS` | Variable | Comma-separated approver GitHub logins; defaults to `Chachu1` |
 | `OPS_ROUTER_FORCE_COMPLETE_ENABLED` | Variable | Privileged remediation switch; default `false` on both ops-router and job-tracker-api |
 | `OPS_ROUTER_LLM_ENABLED` | Variable | Bounded LLM hint switch; default `false` |
+| `PT_INTERNAL_SECRET` | Existing secret | Shared HS256 secret used by ops-router to sign the short-lived `X-PT-Identity` token for dashboard-api blocked-pair safe fixes |
+| `DASHBOARD_SERVICE_TOKEN` | Existing secret | Transport bearer forwarded to internal dashboard-api for blocked-pair safe fixes (optional; API writes authorize the signed identity) |
 | `OPS_ROUTER_LLM_MODEL` | Variable | Optional model override (default `deepseek-v4.1-flash`) |
 | `OPS_ROUTER_LLM_URL` | Variable | Optional endpoint override |
 | `PG_DSN` | Existing secret | Admin DSN for manual `sql/086_ops_router.sql` migration/setup only; not passed to service |

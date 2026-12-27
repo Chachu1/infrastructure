@@ -9,7 +9,9 @@
 #   ops_router_pipeline_ro -> read-only SELECT on pipeline_runs,
 #                             pipeline_tasks, scrape_job_catalog,
 #                             price_verification_jobs, price_proof_jobs,
-#                             products; no ops_router
+#                             products, match_materialize_conflicts,
+#                             match_review_queue, product_groups,
+#                             product_group_members; no ops_router
 ops_router_pg_database: postgres
 ops_router_pg_schema: "ops_router"
 ops_router_pg_user: "ops_router_app"
