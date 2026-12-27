@@ -32,6 +32,7 @@ jobs:
       terraform: ${{ steps.filter.outputs.terraform }}
       site_a: ${{ steps.filter.outputs.site_a }}
       site_b: ${{ steps.filter.outputs.site_b }}
+      site_c: ${{ steps.filter.outputs.site_c }}
       ansible: ${{ steps.filter.outputs.ansible }}
     steps:
       - uses: actions/checkout@v5
@@ -45,6 +46,7 @@ jobs:
             echo "terraform=true" >> "$GITHUB_OUTPUT"
             echo "site_a=true" >> "$GITHUB_OUTPUT"
             echo "site_b=true" >> "$GITHUB_OUTPUT"
+            echo "site_c=true" >> "$GITHUB_OUTPUT"
             echo "ansible=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -69,6 +71,12 @@ jobs:
             echo "site_b=true" >> "$GITHUB_OUTPUT"
           else
             echo "site_b=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          if echo "$CHANGED" | grep -qE '^terraform/(sites/site-c/|modules/)'; then
+            echo "site_c=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "site_c=false" >> "$GITHUB_OUTPUT"
           fi
 
           if echo "$CHANGED" | grep -qE '^(ansible|configs)/'; then
@@ -123,7 +131,7 @@ jobs:
       - name: Generate Ansible Inventory
         run: |
           terraform output -raw ansible_inventory > ../ansible/inventory/hosts.yml
-          printf '\nproxmox_host:\n  hosts:\n    germany1:\n      ansible_host: 10.0.0.1\n      ansible_user: root\n      ansible_connection: ssh\n      ansible_ssh_private_key_file: /home/runner/.ssh/proxmox_key\n\npve_site_a:\n  hosts:\n    pve1:\n      ansible_host: 100.64.0.2\n      ansible_user: root\n      ansible_connection: ssh\n      ansible_ssh_private_key_file: /home/runner/.ssh/id_ed25519\n\npve_site_b:\n  hosts:\n    pve2:\n      ansible_host: 100.64.0.8\n      ansible_user: root\n      ansible_connection: ssh\n      ansible_ssh_private_key_file: /home/runner/.ssh/id_ed25519\n' >> ../ansible/inventory/hosts.yml
+          printf '\nproxmox_host:\n  hosts:\n    germany1:\n      ansible_host: 10.0.0.1\n      ansible_user: root\n      ansible_connection: ssh\n      ansible_ssh_private_key_file: /home/runner/.ssh/proxmox_key\n\npve_site_a:\n  hosts:\n    pve1:\n      ansible_host: 100.64.0.2\n      ansible_user: root\n      ansible_connection: ssh\n      ansible_ssh_private_key_file: /home/runner/.ssh/id_ed25519\n\npve_site_b:\n  hosts:\n    pve2:\n      ansible_host: 100.64.0.8\n      ansible_user: root\n      ansible_connection: ssh\n      ansible_ssh_private_key_file: /home/runner/.ssh/id_ed25519\n\npve_site_c:\n  hosts:\n    pve3:\n      ansible_host: 100.64.0.6\n      ansible_user: root\n      ansible_connection: ssh\n      ansible_ssh_private_key_file: /home/runner/.ssh/id_ed25519\n' >> ../ansible/inventory/hosts.yml
 
       - name: Get gateway IP
         id: gateway_ip
@@ -280,17 +288,66 @@ jobs:
           name: inventory-site-b
           path: ansible/inventory/site-b.yml
 
+  terraform_site_c:
+    needs: changes
+    if: needs.changes.outputs.site_c == 'true'
+    runs-on: [self-hosted, proxmox]
+    defaults:
+      run:
+        working-directory: terraform/sites/site-c
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Setup SSH Key
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_PUBLIC_KEY: ${{ secrets.SSH_PUBLIC_KEY }}
+        run: |
+          "$GITHUB_WORKSPACE/scripts/install-runner-ssh-key.sh" /home/runner/.ssh/id_ed25519 SSH_PRIVATE_KEY 600
+          "$GITHUB_WORKSPACE/scripts/install-runner-ssh-key.sh" /home/runner/.ssh/id_ed25519.pub SSH_PUBLIC_KEY 644
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.7.5
+
+      - name: Terraform Init
+        run: terraform init
+
+      - name: Terraform Apply
+        run: terraform apply -auto-approve
+        env:
+          TF_VAR_proxmox_url: ${{ secrets.PROXMOX_URL_SITE_C }}
+          TF_VAR_proxmox_api_token: ${{ secrets.PROXMOX_TOKEN_SITE_C }}
+          TF_VAR_ssh_public_key: ${{ secrets.SSH_PUBLIC_KEY }}
+
+      - name: Render Ansible inventory fragment
+        run: |
+          terraform output -json proxy_nodes > /tmp/site-c-proxy-nodes.json
+          python3 "$GITHUB_WORKSPACE/scripts/render_site_inventory.py" \
+            /tmp/site-c-proxy-nodes.json \
+            "$GITHUB_WORKSPACE/ansible/inventory/site-c.yml"
+
+      - name: Upload site-c inventory fragment
+        uses: actions/upload-artifact@v4
+        with:
+          name: inventory-site-c
+          path: ansible/inventory/site-c.yml
+
   inventory:
-    needs: [changes, terraform, terraform_site_a, terraform_site_b]
+    needs: [changes, terraform, terraform_site_a, terraform_site_b, terraform_site_c]
     if: |
       always() &&
       needs.changes.result == 'success' &&
       (needs.changes.outputs.terraform == 'true' ||
        needs.changes.outputs.site_a == 'true' ||
-       needs.changes.outputs.site_b == 'true') &&
+       needs.changes.outputs.site_b == 'true' ||
+       needs.changes.outputs.site_c == 'true') &&
       (needs.terraform.result == 'success' || needs.terraform.result == 'skipped') &&
       (needs.terraform_site_a.result == 'success' || needs.terraform_site_a.result == 'skipped') &&
-      (needs.terraform_site_b.result == 'success' || needs.terraform_site_b.result == 'skipped')
+      (needs.terraform_site_b.result == 'success' || needs.terraform_site_b.result == 'skipped') &&
+      (needs.terraform_site_c.result == 'success' || needs.terraform_site_c.result == 'skipped')
     runs-on: [self-hosted, proxmox]
     steps:
       - uses: actions/checkout@v5
@@ -323,6 +380,13 @@ jobs:
           name: inventory-site-b
           path: ansible/inventory
 
+      - name: Download site-c inventory fragment
+        if: needs.changes.outputs.site_c == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: inventory-site-c
+          path: ansible/inventory
+
       - name: Commit inventory
         run: |
           git config user.name "github-actions[bot]"
@@ -330,12 +394,13 @@ jobs:
           git add ansible/inventory/hosts.yml \
             ansible/inventory/group_vars/gateway_services.yml \
             ansible/inventory/site-a.yml \
-            ansible/inventory/site-b.yml
+            ansible/inventory/site-b.yml \
+            ansible/inventory/site-c.yml
           git diff --staged --quiet || git commit -m "Update Ansible inventory [skip ci]"
           git push
 
   ansible:
-    needs: [changes, terraform, terraform_site_a, terraform_site_b, inventory]
+    needs: [changes, terraform, terraform_site_a, terraform_site_b, terraform_site_c, inventory]
     # Runs when ansible/configs changed directly, OR after terraform applied
     # (new/changed infra always needs a config pass). `always()` is required
     # here because skipped jobs would otherwise skip this one too.
@@ -345,10 +410,12 @@ jobs:
       (needs.changes.outputs.ansible == 'true' ||
        needs.changes.outputs.terraform == 'true' ||
        needs.changes.outputs.site_a == 'true' ||
-       needs.changes.outputs.site_b == 'true') &&
+       needs.changes.outputs.site_b == 'true' ||
+       needs.changes.outputs.site_c == 'true') &&
       (needs.terraform.result == 'success' || needs.terraform.result == 'skipped') &&
       (needs.terraform_site_a.result == 'success' || needs.terraform_site_a.result == 'skipped') &&
       (needs.terraform_site_b.result == 'success' || needs.terraform_site_b.result == 'skipped') &&
+      (needs.terraform_site_c.result == 'success' || needs.terraform_site_c.result == 'skipped') &&
       (needs.inventory.result == 'success' || needs.inventory.result == 'skipped')
     runs-on: [self-hosted, proxmox]
     defaults:

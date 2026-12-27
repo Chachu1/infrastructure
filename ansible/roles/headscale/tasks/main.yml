@@ -30,6 +30,7 @@
     owner: headscale
     group: headscale
     mode: "0644"
+  notify: Reload Headscale policy
 
 - name: Deploy the Headscale config patcher
   template:

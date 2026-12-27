@@ -212,3 +212,69 @@ jobs:
       - name: Plan Status
         if: steps.plan.outcome == 'failure'
         run: exit 1
+
+  plan_site_c:
+    runs-on: [self-hosted, proxmox]
+    defaults:
+      run:
+        working-directory: terraform/sites/site-c
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Setup SSH Key
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_PUBLIC_KEY: ${{ secrets.SSH_PUBLIC_KEY }}
+        run: |
+          "$GITHUB_WORKSPACE/scripts/install-runner-ssh-key.sh" /home/runner/.ssh/id_ed25519 SSH_PRIVATE_KEY 600
+          "$GITHUB_WORKSPACE/scripts/install-runner-ssh-key.sh" /home/runner/.ssh/id_ed25519.pub SSH_PUBLIC_KEY 644
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.7.5
+
+      - name: Terraform Init
+        run: terraform init
+
+      - name: Terraform Plan
+        id: plan
+        run: terraform plan -no-color
+        continue-on-error: true
+        env:
+          TF_VAR_proxmox_url: ${{ secrets.PROXMOX_URL_SITE_C }}
+          TF_VAR_proxmox_api_token: ${{ secrets.PROXMOX_TOKEN_SITE_C }}
+          TF_VAR_ssh_public_key: ${{ secrets.SSH_PUBLIC_KEY }}
+
+      - name: Comment PR with Site C Plan
+        uses: actions/github-script@v8
+        if: github.event_name == 'pull_request'
+        env:
+          PLAN_STDOUT: ${{ steps.plan.outputs.stdout }}
+          PLAN_OUTCOME: ${{ steps.plan.outcome }}
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const output = `#### Terraform Plan (site-c) 📖 \`${process.env.PLAN_OUTCOME}\`
+
+            <details><summary>Show Plan</summary>
+
+            \`\`\`hcl
+            ${process.env.PLAN_STDOUT}
+            \`\`\`
+
+            </details>
+
+            *Triggered by @${{ github.actor }}, Commit: \`${{ github.sha }}\`*`;
+
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: output
+            })
+
+      - name: Plan Status
+        if: steps.plan.outcome == 'failure'
+        run: exit 1

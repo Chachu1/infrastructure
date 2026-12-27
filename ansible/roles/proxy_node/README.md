@@ -17,7 +17,7 @@ proxy-orchestrator fleet.
 - `services/proxy-node-agent/` is copied to `/opt/proxy-node-agent/` and run
   by `proxy-node-agent.service` as root (it reads `wg show` for handshake age)
   with `/etc/proxy-node-agent/env` (mode `0600`).
-- Existing `proxy_node_tags` (`site-a`, `site-b`) are preserved. When
+- Existing `proxy_node_tags` (`site-a`, `site-b`, `site-c`, ...) are preserved. When
   `proxy_node_egress_country` is declared explicitly (for example
   `PROXY_NODE_EGRESS_COUNTRY=AE` or `-e proxy_node_egress_country=AE`), the
   agent advertises the canonical `country:AE` tag alongside those tags. The

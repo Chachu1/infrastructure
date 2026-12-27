@@ -1,0 +1,5 @@
+---
+- name: Reload Headscale policy
+  systemd:
+    name: headscale
+    state: reloaded
