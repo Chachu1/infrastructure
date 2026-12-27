@@ -28,6 +28,7 @@ The cost is a little more structure (shared modules keep code DRY).
 | germany1 | 9.2.10 | 12T / 62 GiB | `lvmthin` (~6.9 TiB free) | `vmbr1` 10.0.0.1/24 | 100.64.0.1 | TF-managed; gateway LXC fronts guests |
 | pve1 (site-a) | 9.2.20 | 4T / 62 GiB | `local-lvm` | `vmbr1` 10.0.1.1/24 | 100.64.0.2 | Personal LAN guests stay manual |
 | pve2 (Site B) | 9.3.1 | 4T / 7.6 GiB | `local-lvm` (fresh) | `vmbr1` 10.0.2.1/24 | 100.64.0.8 | At Site B; `vmbr0` DHCP currently 192.168.1.232/24 (same private range as home, unadvertised) |
+| pve3 (Site C) | pending | pending | `local-lvm` (target) | `vmbr1` 10.0.3.1/24 (target) | pending (`100.64.0.9` placeholder) | Site C pending bring-up; proxy-c target `10.0.3.10` / VMID 3001 |
 
 All nodes: NTP synced, standalone (no corosync/Ceph), Headscale clients with
 `tag:pve`, guest subnets advertised + approved.
@@ -58,14 +59,16 @@ terraform/
   sites/
     site-a/                                   # state: terraform-state/site-a.tfstate
     site-b/                                   # state: terraform-state/site-b.tfstate
+    site-c/                                   # target: pve3, proxy-c; state: site-c.tfstate
 ansible/
   inventory/hosts.yml                         # germany TF output + appended site hosts
-  inventory/site-a.yml, site-b.yml            # per-site guest inventory fragments
-  inventory/group_vars/pve_site_a.yml, pve_site_b.yml, proxmox_host.yml
+  inventory/site-a.yml, site-b.yml, site-c.yml # per-site guest inventory fragments
+  inventory/group_vars/pve_site_a.yml, pve_site_b.yml, pve_site_c.yml, proxmox_host.yml
+  inventory/host_vars/proxy-c.yml            # proxy-c tags; egress country pending verification
   roles/guest_bridge/                         # vmbr1 per site
   roles/tailscale_client/                     # join + advertise/accept routes
   playbooks/hosts/guest-bridges.yml
-  playbooks/hosts/proxmox-tailscale.yml       # hosts: proxmox_host:pve_site_a:pve_site_b
+  playbooks/hosts/proxmox-tailscale.yml       # hosts: proxmox_host:pve_site_a:pve_site_b:pve_site_c
 docs/multi-site-repo-plan.md                  # this file
 docs/multi-site-pdm-headscale-pilot.md        # pilot runbook (live state)
 ```
@@ -89,6 +92,14 @@ docs/multi-site-pdm-headscale-pilot.md        # pilot runbook (live state)
   inventory fragments merged in one inventory commit.
 - [ ] **5. State safety** — nightly backup of `/home/runner/terraform-state/`
   to PBS; move backends to locked remote storage together.
+- [ ] **Site C bring-up** — `pve3` target: standalone PVE, DHCP `vmbr0`,
+  guest bridge `10.0.3.1/24` (`10.0.3.0/24` advertised), tailnet identity
+  assigned on join, `proxy-c` LXC `3001` at `10.0.3.10`; site-c Terraform
+  root, Ansible group_vars/host_vars, workflow plan/deploy jobs and mesh
+  grants are prepared on branch `feat/site-c`. Needs the real node, tailnet
+  IP (placeholder `100.64.0.9`), `PROXMOX_URL_SITE_C` / `PROXMOX_TOKEN_SITE_C`
+  secrets, template download, Headscale route approval, and verified egress
+  country before declaring `proxy_node_egress_country`.
 - [ ] **Later** — guest-vm module for the first VM service; brownfield
   adoption per guest (only with maintenance windows); PDM remains the
   migration tool between these independently managed nodes.

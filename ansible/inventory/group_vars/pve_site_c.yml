@@ -1,0 +1,12 @@
+---
+# pve3 (site-c) PVE host tailnet identity + guest bridge.
+# vmbr0 is DHCP on the Site C LAN (not advertised); only 10.0.3.0/24 is
+# advertised over the tailnet once the node joins Headscale.
+tailscale_hostname: "pve3"
+tailscale_tags:
+  - "tag:pve"
+tailscale_advertise_routes:
+  - "10.0.3.0/24"
+tailscale_accept_routes: true
+guest_bridge_address: "10.0.3.1/24"
+guest_bridge_subnet: "10.0.3.0/24"
