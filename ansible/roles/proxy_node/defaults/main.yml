@@ -33,10 +33,10 @@ proxy_node_source: "{{ role_path }}/../../../services/proxy-node-agent"
 
 # Debian 13 (trixie) no longer ships dante-server in main. Install the pinned
 # Debian pool package (dependencies resolve from trixie) with a checksum.
-proxy_node_dante_version: "1.4.4+dfsg2-1+b1"
+proxy_node_dante_version: "1.4.4+dfsg2-1+b2"
 proxy_node_dante_package_url: >-
-  https://deb.debian.org/debian/pool/main/d/dante/dante-server_1.4.4+dfsg2-1+b1_amd64.deb
-proxy_node_dante_package_sha256: "cba26758e81da9e3771b16e7df571f7d40aa82ed973196a8ed14680f35baea77"
+  https://deb.debian.org/debian/pool/main/d/dante/dante-server_1.4.4+dfsg2-1+b2_amd64.deb
+proxy_node_dante_package_sha256: "114b7c1777623ec6b445a8c4ba2d819eaef30d476a9dfea2b4605b67d4adc24e"
 proxy_node_dante_package_dir: /var/cache/proxy-node-agent
 proxy_node_dante_package_path: >-
   {{ proxy_node_dante_package_dir }}/dante-server_{{ proxy_node_dante_version }}_amd64.deb

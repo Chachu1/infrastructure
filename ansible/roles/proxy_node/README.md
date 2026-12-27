@@ -12,7 +12,7 @@ proxy-orchestrator fleet.
 - `dante-server` (`danted`) listens only on the node's WireGuard address
   `10.10.0.N:1080` and permits only the app fleet subnet `10.0.0.0/24`.
   Debian 13 trixie no longer packages `dante-server`, so the role installs the
-  pinned Debian pool package (`1.4.4+dfsg2-1+b1`) with a SHA-256 checksum and
+  pinned Debian pool package (`1.4.4+dfsg2-1+b2`) with a SHA-256 checksum and
   lets apt resolve its dependencies from trixie.
 - `services/proxy-node-agent/` is copied to `/opt/proxy-node-agent/` and run
   by `proxy-node-agent.service` as root (it reads `wg show` for handshake age)
