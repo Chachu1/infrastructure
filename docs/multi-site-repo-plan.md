@@ -35,6 +35,8 @@ All nodes: NTP synced, standalone (no corosync/Ceph), Headscale clients with
 
 ## Per-site standard (checklist for every new node)
 
+See the step-by-step [Adding a Proxmox Node runbook](adding-proxmox-nodes.md).
+
 1. PVE ≥ 9.x, NTP synced, runner SSH key (`id_ed25519`) authorized.
 2. Guest bridge `vmbr1` = `10.0.<site>.1/24` (Ansible: `guest_bridge` role).
 3. Tailscale host client: advertise site subnet, accept routes
