@@ -40,6 +40,7 @@ app_env_vars: &ops_router_env
   # Guarded force-complete/remediation integration. Use the fully-qualified
   # internal DNS name (CoreDNS: job-tracker-api.internal.mhlab.me -> 10.0.0.63).
   JOB_TRACKER_URL: "http://job-tracker-api.internal.mhlab.me:8001"
+  DASHBOARD_API_URL: "http://dashboard-api.internal.mhlab.me:8002"
   OPS_ROUTER_FORCE_COMPLETE_ENABLED: "{{ lookup('env', 'OPS_ROUTER_FORCE_COMPLETE_ENABLED', default='false') }}"
   OPS_ROUTER_APPROVER_LOGINS: "{{ lookup('env', 'OPS_ROUTER_APPROVER_LOGINS', default='Chachu1') }}"
   # Optional bounded LLM classifier hint (default disabled).
@@ -63,6 +64,9 @@ app_secrets: &ops_router_secrets
   # Scoped bearer for the guarded Job Tracker force-complete endpoint only;
   # the broad JOB_TRACKER_API_TOKEN is intentionally not delivered here.
   OPS_ROUTER_FORCE_COMPLETE_TOKEN: "{{ lookup('env', 'OPS_ROUTER_FORCE_COMPLETE_TOKEN', default='') }}"
+  # Internal dashboard API identity for blocked-pair safe fixes.
+  PT_INTERNAL_SECRET: "{{ lookup('env', 'PT_INTERNAL_SECRET', default='') }}"
+  DASHBOARD_SERVICE_TOKEN: "{{ lookup('env', 'DASHBOARD_SERVICE_TOKEN', default='') }}"
   OPENCODE_API_KEY: "{{ lookup('env', 'OPENCODE_API_KEY', default='') }}"
   OPENROUTER_API_KEY: "{{ lookup('env', 'OPENROUTER_API_KEY', default='') }}"
 # Worker entry point; same release/venv/env as the API.
