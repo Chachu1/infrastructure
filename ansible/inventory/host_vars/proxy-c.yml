@@ -1,5 +1,5 @@
 ---
 proxy_node_tags:
   - site-c
-# Verify this node's public egress before declaring a country tag, e.g.:
-# proxy_node_egress_country: "AE"
+# Verified 2026-12-27 via the proxy-c SOCKS listener: egress IP 86.97.54.23 (AE).
+proxy_node_egress_country: "AE"
