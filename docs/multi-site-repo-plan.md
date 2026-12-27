@@ -21,14 +21,14 @@ and losing the single state file loses everything. Per-site roots isolate
 failures, apply fast, and each site can be offline without affecting others.
 The cost is a little more structure (shared modules keep code DRY).
 
-## Discovery snapshot (updated 2026-12-16)
+## Discovery snapshot (updated 2026-12-27)
 
 | Node | PVE | CPU/RAM | Storage | Guest bridge | Tailnet | Notes |
 |---|---|---|---|---|---|---|
 | germany1 | 9.2.10 | 12T / 62 GiB | `lvmthin` (~6.9 TiB free) | `vmbr1` 10.0.0.1/24 | 100.64.0.1 | TF-managed; gateway LXC fronts guests |
 | pve1 (site-a) | 9.2.20 | 4T / 62 GiB | `local-lvm` | `vmbr1` 10.0.1.1/24 | 100.64.0.2 | Personal LAN guests stay manual |
 | pve2 (Site B) | 9.3.1 | 4T / 7.6 GiB | `local-lvm` (fresh) | `vmbr1` 10.0.2.1/24 | 100.64.0.8 | At Site B; `vmbr0` DHCP currently 192.168.1.232/24 (same private range as home, unadvertised) |
-| pve3 (Site C) | pending | pending | `local-lvm` (target) | `vmbr1` 10.0.3.1/24 (target) | pending (`100.64.0.9` placeholder) | Site C pending bring-up; proxy-c target `10.0.3.10` / VMID 3001 |
+| pve3 (Site C) | 9.3.1 | 4T / 7.6 GiB | `local-lvm` (fresh) | `vmbr1` 10.0.3.1/24 | 100.64.0.6 | Online; `vmbr0` DHCP 192.168.1.210/24 (unadvertised), route 10.0.3.0/24 approved, PDM registered; proxy-c target `10.0.3.10` / VMID 3001 |
 
 All nodes: NTP synced, standalone (no corosync/Ceph), Headscale clients with
 `tag:pve`, guest subnets advertised + approved.
@@ -92,14 +92,15 @@ docs/multi-site-pdm-headscale-pilot.md        # pilot runbook (live state)
   inventory fragments merged in one inventory commit.
 - [ ] **5. State safety** — nightly backup of `/home/runner/terraform-state/`
   to PBS; move backends to locked remote storage together.
-- [ ] **Site C bring-up** — `pve3` target: standalone PVE, DHCP `vmbr0`,
-  guest bridge `10.0.3.1/24` (`10.0.3.0/24` advertised), tailnet identity
-  assigned on join, `proxy-c` LXC `3001` at `10.0.3.10`; site-c Terraform
-  root, Ansible group_vars/host_vars, workflow plan/deploy jobs and mesh
-  grants are prepared on branch `feat/site-c`. Needs the real node, tailnet
-  IP (placeholder `100.64.0.9`), `PROXMOX_URL_SITE_C` / `PROXMOX_TOKEN_SITE_C`
-  secrets, template download, Headscale route approval, and verified egress
-  country before declaring `proxy_node_egress_country`.
+- [ ] **Site C bring-up** — `pve3` is installed and adopted: standalone PVE
+  9.3.1, DHCP `vmbr0`, guest bridge `10.0.3.1/24` (`10.0.3.0/24` advertised
+  and approved), tailnet `100.64.0.6`, PDM registered, Debian 13 template
+  downloaded, and `PROXMOX_URL_SITE_C` / `PROXMOX_TOKEN_SITE_C` secrets set.
+  Site-c Terraform root, Ansible group_vars/host_vars, workflow plan/deploy
+  jobs, and mesh grants are prepared on branch `feat/site-c`. Remaining:
+  merge/deploy `feat/site-c`, create `proxy-c` LXC `3001` at `10.0.3.10`,
+  verify hub/orchestrator registration and egress country before declaring
+  `proxy_node_egress_country`.
 - [ ] **Later** — guest-vm module for the first VM service; brownfield
   adoption per guest (only with maintenance windows); PDM remains the
   migration tool between these independently managed nodes.
