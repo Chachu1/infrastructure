@@ -42,7 +42,7 @@
       APP_ENV: production
       MODE: continuous
       WORKER_ID: research-enricher
-      RESEARCH_MODEL: "opencode-go/deepseek-v4.1-flash"
+      RESEARCH_MODEL: "opencode-go/beam-contributor"
       RESEARCH_PROVIDER: "opencode-go"
       RESEARCH_CONCURRENCY: "2"
       RESEARCH_MAX_ATTEMPTS: "3"
