@@ -179,8 +179,8 @@ Dedicated internal worker for model-level research dossiers and identity
 resolution (`docs/agents/model-research-dossier.md` in `Price_Tracker`). Runs
 the pinned `@opencode/cli@2.5.1` headless agent restricted to `websearch` and
 `webfetch`, with `RESEARCH_MODEL=opencode-go/beam-contributor` and the
-`OPENCODE_API_KEY` secret. Concurrency 2, max 3 attempts, stale-claim reclaim,
-global cost cap per loop, and a periodic catch-up scan. Deployed via
+`OPENCODE_API_KEY` secret. Concurrency 4, max 3 attempts, stale-claim reclaim,
+no global cost cap, and a periodic catch-up scan. Deployed via
 `deploy-app` (`workers/research-enricher` + `shared/python` + `sql`).
 
 ### ML and profile LXCs on germany1 (GPU-host offload, 2026-12-25)
