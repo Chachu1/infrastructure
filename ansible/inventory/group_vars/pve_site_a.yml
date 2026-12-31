@@ -1,8 +1,10 @@
 ---
 # pve1 (site-a) PVE host tailnet identity (management-only pilot).
-# NOTE: do not advertise the whole home LAN (192.168.1.0/24) yet; a dedicated
-# guest bridge (10.0.1.0/24) is the planned routed subnet. See
-# docs/multi-site-pdm-headscale-pilot.md.
+# NOTE: do not advertise the whole home LAN (192.168.1.0/24); a dedicated
+# guest bridge (10.0.1.0/24) is the routed subnet. The manual pgbackrest-repo
+# LXC (VMID 150) is dual-homed here: 192.168.1.150 on vmbr0 and 10.0.1.150 on
+# vmbr1, so Postgres reaches it over this advertised route. See
+# docs/multi-site-pdm-headscale-pilot.md and docs/pgbackrest-restore.md.
 tailscale_hostname: "pve1"
 tailscale_tags:
   - "tag:pve"

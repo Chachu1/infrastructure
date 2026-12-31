@@ -1,14 +1,16 @@
 ---
 # pgBackRest is installed on both the database host (this role) and the
-# offsite repository host (192.168.1.150). The two versions must match
-# exactly or WAL archiving/backups fail with a ProtocolError [039].
+# offsite repository host (10.0.1.150, LXC 150 on pve1; also 192.168.1.150 on
+# the home LAN). The 10.0.1.150 address rides pve1's advertised 10.0.1.0/24
+# Tailscale subnet route. The two versions must match exactly or WAL
+# archiving/backups fail with a ProtocolError [039].
 #
 # The DB host is Ubuntu 24.04 (PGDG "noble"). When upgrading, change this
 # version and upgrade the repository host in the same maintenance window.
 pgbackrest_version: "2.59.1-1.pgdg24.04+1"
 pgbackrest_stanza: "pt"
 pgbackrest_pgdata: "/var/lib/postgresql/18/main"
-pgbackrest_repo_host: "192.168.1.150"
+pgbackrest_repo_host: "10.0.1.150"
 pgbackrest_repo_path: "/var/lib/pgbackrest"
 
 # Health check thresholds (see templates/pgbackrest-health.sh.j2)
