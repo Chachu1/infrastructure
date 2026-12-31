@@ -3,7 +3,7 @@
 **Created:** 2026-10-01
 **Status:** Live
 **Database:** `postgres` LXC (VMID 252, `10.0.0.20`) — PostgreSQL 18.6, stanza `pt`
-**Repository:** `pgbackrest-repo` LXC (VMID 150, `192.168.1.150`) on the home Proxmox host (`pve1`)
+**Repository:** `pgbackrest-repo` LXC (VMID 150, `10.0.1.150` over Tailscale; `192.168.1.150` on the home LAN) on the home Proxmox host (`pve1`)
 **Tooling:** pgBackRest 2.59.1 (pinned on the DB host by Ansible; must be identical on both ends, installed from PGDG)
 
 > This is the DR runbook for the Price Tracker PostgreSQL database. Read the
@@ -14,21 +14,26 @@
 ## Architecture
 
 ```
- LXC 252 (postgres, 10.0.0.20)              existing site-to-site WireGuard
- ┌────────────────────────────┐             (gateway LXC 100  ⇄  home router)
- │ PostgreSQL 18.6  :5432     │  SSH (pgbackrest@192.168.1.150, key-based)
+ LXC 252 (postgres, 10.0.0.20)              Tailscale subnet route 10.0.1.0/24
+ ┌────────────────────────────┐             (germany1 100.64.0.1 ⇄ pve1 100.64.0.2)
+ │ PostgreSQL 18.6  :5432     │  SSH (pgbackrest@10.0.1.150, key-based)
  │ pgbackrest (agent)  ───────┼─────────────────────────────┐
  │  • archive-push (WAL)      │                             │
  │  • backup (full/diff)      │                             ▼
  └────────────────────────────┘             ┌───────────────────────────────┐
                                             │ LXC 150 pgbackrest-repo        │
+                                            │ eth0 192.168.1.150 (vmbr0)     │
+                                            │ eth1 10.0.1.150 (vmbr1)        │
                                             │ repo1: /var/lib/pgbackrest     │
                                             │ AES-256-CBC + zstd, 15d retain │
                                             └───────────────────────────────┘
 ```
 
-- **Backups + WAL archiving are driven from the database host** (LXC 252). No new VPN was
-  needed — 252 reaches `192.168.1.150` through the gateway LXC's existing WireGuard tunnel.
+- **Backups + WAL archiving are driven from the database host** (LXC 252). 252 reaches
+  `10.0.1.150` through pve1's advertised `10.0.1.0/24` Tailscale subnet route. LXC 150 is
+  dual-homed: `192.168.1.150` remains on `vmbr0` for local home-LAN access, while
+  `10.0.1.150` is on `vmbr1` (`10.0.1.0/24`); the home LAN `192.168.1.0/24` is intentionally
+  not advertised over Tailscale.
 - Repository is **encrypted** (`repo1-cipher-type=aes-256-cbc`); zstd compression.
 
 ### Key facts
@@ -36,7 +41,7 @@
 | Item | Value |
 |---|---|
 | Stanza | `pt` |
-| Repo host | `192.168.1.150` (LXC 150, user `pgbackrest`) |
+| Repo host | `10.0.1.150` over Tailscale (LXC 150, user `pgbackrest`; home LAN `192.168.1.150`) |
 | Repo path | `/var/lib/pgbackrest` (196 GB thin LV, `local-lvm`) |
 | PGDATA | `/var/lib/postgresql/18/main` |
 | Backup schedule | daily **03:00 UTC** — `full` on Sunday, `diff` otherwise |
@@ -89,7 +94,7 @@ exits `0` and reports a WAL segment archived to `repo1`.
 Ansible deploys `pgbackrest-health.service` / `pgbackrest-health.timer` on LXC 252.
 The timer runs every **5 minutes** and pushes a heartbeat to the Uptime Kuma push
 monitor **`postgres-backup-health`**. Uptime Kuma alerts both on `status=down` and
-on a **missing heartbeat** — so a dead timer, broken WireGuard tunnel, or failed
+on a **missing heartbeat** — so a dead timer, broken Tailscale route, or failed
 SSH key cannot be silent.
 
 The check covers:
@@ -100,7 +105,7 @@ The check covers:
 | Latest completed backup age | > 26 hours |
 | `pgbackrest --stanza=pt check` (end-to-end repo + WAL archive) | non-zero exit (runs hourly, skipped while a backup/verify is running) |
 | Root filesystem usage on 252 | > 85% |
-| Repository filesystem usage on 192.168.1.150 | > 85% |
+| Repository filesystem usage on 10.0.1.150 | > 85% |
 | `pg_wal` segment count | > 32 segments |
 | Async archive spool (`/var/spool/pgbackrest`) | > 1024 MB |
 | `pg_stat_archiver` | last archive > 2 h old, or last failure newer than last success |
@@ -239,9 +244,9 @@ If LXC 252 is lost:
 1. Create/attach a replacement host with a matching **PostgreSQL 18** install.
 2. Install **pgBackRest 2.59.1** from PGDG (version must match the repo host exactly).
 3. Restore the SSH access: create a key for the `postgres` user and add its public key to
-   `pgbackrest@192.168.1.150:/var/lib/pgbackrest/.ssh/authorized_keys`.
+   `pgbackrest@10.0.1.150:/var/lib/pgbackrest/.ssh/authorized_keys`.
 4. Create `/etc/pgbackrest/pgbackrest.conf` with the **same cipher passphrase** (see
-   [Secrets](#secrets)) and `repo1-host=192.168.1.150`, `pg1-path=<new PGDATA>`.
+   [Secrets](#secrets)) and `repo1-host=10.0.1.150`, `pg1-path=<new PGDATA>`.
 5. `pgbackrest --stanza=pt restore --delta` into the new PGDATA, then start PostgreSQL.
 
 ---
@@ -252,7 +257,7 @@ If LXC 252 is lost:
 
 ```ini
 [global]
-repo1-host=192.168.1.150
+repo1-host=10.0.1.150
 repo1-host-user=pgbackrest
 repo1-path=/var/lib/pgbackrest
 repo1-cipher-type=aes-256-cbc
@@ -285,8 +290,8 @@ archive_command = 'pgbackrest --stanza=pt archive-push %p'
 | Item | Path |
 |---|---|
 | Private key | `/var/lib/postgresql/.ssh/id_ed25519_pgbackrest` (owner `postgres`, `0600`) |
-| SSH client config | `/var/lib/postgresql/.ssh/config` (`Host 192.168.1.150 → User pgbackrest`) |
-| Authorized key | `pgbackrest@192.168.1.150:/var/lib/pgbackrest/.ssh/authorized_keys` (restricted) |
+| SSH client config | `/var/lib/postgresql/.ssh/config` (`Host 10.0.1.150 → User pgbackrest`) |
+| Authorized key | `pgbackrest@10.0.1.150:/var/lib/pgbackrest/.ssh/authorized_keys` (restricted) |
 
 **LXC 252 — scheduling** (`systemctl list-timers 'pgbackrest-*'`):
 
@@ -315,14 +320,15 @@ repo1-path=/var/lib/pgbackrest
   alternate restore path and start a second instance, PostgreSQL will try to open the
   **live** data directory. Always override `data_directory` (as in scenario 3) or use a
   minimal config file.
-- **Tunnel dependency:** WAL archiving and backups traverse the gateway LXC's WireGuard
-  tunnel. If it is down, `archive_command` fails and PostgreSQL spools WAL in
-  `/var/spool/pgbackrest` (async mode) / `pg_wal`. **Monitor** spool and `pg_wal` growth;
-  see [Troubleshooting](#troubleshooting). The gateway LXC is a single point of failure.
+- **Tailscale route dependency:** WAL archiving and backups traverse the Tailscale subnet
+  route `10.0.1.0/24` advertised by pve1 (`100.64.0.2`) and the dual-homed LXC 150 on
+  `vmbr1`. If the route is unapproved/broken or the NIC is down, `archive_command` fails and
+  PostgreSQL retains WAL in `pg_wal` (and `/var/spool/pgbackrest` in async mode).
+  **Monitor** `pg_wal` and spool growth; see [Troubleshooting](#troubleshooting).
 - **Repository is the backup, not the database host.** Never `expire` or delete from the
   repo manually unless you understand retention; the scheduled `expire` runs after each
   backup.
-- **Restore speed:** ~50 min for the 26 GB database over the tunnel (network-bound). Plan
+- **Restore speed:** ~50 min for the 26 GB database over the tailnet (network-bound). Plan
   DR windows accordingly. Increasing `process-max` on the backup/restore increases
   parallel streams.
 
@@ -342,7 +348,7 @@ this repository.
 | `ERROR: [087]: archive_mode must be enabled` | archiving not active | check `SHOW archive_mode;` — requires PG restart after config change |
 | `ProtocolError ... expected value '2.x' ... got '2.y'` | pgBackRest version mismatch 252 vs 150 | install identical versions on both; check `pgbackrest-health.service` alert |
 | `postgres-backup-health` monitor down | see `journalctl -u pgbackrest-health.service` | fix the reported disk/WAL/backup/version failure, then start the service |
-| `check` fails reaching repo | tunnel down / SSH key issue | `ping 192.168.1.150` from 252; verify key in `pgbackrest@.ssh/authorized_keys` |
+| `check` fails reaching repo | Tailscale route down / SSH key issue | `ping 10.0.1.150` from 252; verify pve1 advertises/approves `10.0.1.0/24`, eth1 on LXC 150 is up, and key in `pgbackrest@.ssh/authorized_keys` |
 | `pg_wal` / spool growing | WAL archiving failing | `pgbackrest --stanza=pt check`; resolve archive errors, old WAL is re-pushed automatically |
 | Restore fails: `pg1-path is not empty` | missing `--delta` | re-run with `--delta` |
 | Restore refuses alternate path | wrong/absent config | supply minimal `postgresql.conf` (scenario 3) |
