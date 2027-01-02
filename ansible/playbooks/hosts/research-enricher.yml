@@ -42,7 +42,7 @@
       APP_ENV: production
       MODE: continuous
       WORKER_ID: research-enricher
-      RESEARCH_MODEL: "opencode-go/beam-contributor"
+      RESEARCH_MODEL: "opencode-go/hy4-flash"
       RESEARCH_PROVIDER: "opencode-go"
       RESEARCH_CONCURRENCY: "4"
       RESEARCH_MAX_ATTEMPTS: "3"
@@ -53,8 +53,8 @@
       RESEARCH_POLL_INTERVAL: "15"
       RESEARCH_CATCHUP_INTERVAL_SECONDS: "300"
       RESEARCH_CATCHUP_LIMIT: "200"
-      RESEARCH_INPUT_USD_PER_MILLION: "0.15"
-      RESEARCH_OUTPUT_USD_PER_MILLION: "0.6"
+      RESEARCH_INPUT_USD_PER_MILLION: "0.07"
+      RESEARCH_OUTPUT_USD_PER_MILLION: "0.281"
     app_secrets:
       PG_DSN: "{{ lookup('env', 'PG_DSN') }}"
       OPENCODE_API_KEY: "{{ lookup('env', 'OPENCODE_API_KEY', default='') }}"

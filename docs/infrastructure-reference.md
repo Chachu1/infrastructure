@@ -178,7 +178,7 @@ headscale-ui (87), issue-agent (89), profile-builder (90), embedding-worker
 Dedicated internal worker for model-level research dossiers and identity
 resolution (`docs/agents/model-research-dossier.md` in `Price_Tracker`). Runs
 the pinned `@opencode/cli@2.5.1` headless agent restricted to `websearch` and
-`webfetch`, with `RESEARCH_MODEL=opencode-go/beam-contributor` and the
+`webfetch`, with `RESEARCH_MODEL=opencode-go/hy4-flash` and the
 `OPENCODE_API_KEY` secret. Concurrency 4, max 3 attempts, stale-claim reclaim,
 no global cost cap, and a periodic catch-up scan. Deployed via
 `deploy-app` (`workers/research-enricher` + `shared/python` + `sql`).
