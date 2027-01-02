@@ -238,7 +238,7 @@
       PVL_BATCH_SIZE: "5"
       PVL_WORKER_NAME: "pvl-verifier"
       PVL_FLARESOLVERR_URL: "http://127.0.0.1:8191"
-      PVL_FLARESOLVERR_RETAILERS: "Carrefour%,Swas,Lulu,Extra,SharafDG"
+      PVL_FLARESOLVERR_RETAILERS: "Carrefour%,Swas,Lulu,Extra,SharafDG,Hypermax"
       PVL_FLARESOLVERR_TIMEOUT_MS: "120000"
       PVL_FLARESOLVERR_WAIT_SECONDS: "2"
       PVL_PROXY_NODES: "{{ '' if (scrape_attempt_managed | bool) else 'socks5://192.168.1.207:1080' }}"
